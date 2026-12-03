@@ -1,42 +1,73 @@
 #include "Renderer.h"
+
+#include <algorithm>
 #include <iostream>
+#include <string>
 
 namespace Tetris {
+namespace {
 
-/**
- * [組員 B 任務 1] 建構子：載入字型檔
- * 實作要求：呼叫 m_font.loadFromFile(fontPath)，記錄成功與否於 m_fontLoaded
- */
+void drawText(sf::RenderWindow& window, const sf::Font& font,
+              const sf::String& value, sf::Vector2f position,
+              unsigned int size, sf::Color color) {
+    sf::Text text(font, value, size);
+    text.setPosition(position);
+    text.setFillColor(color);
+    window.draw(text);
+}
+
+void drawCenteredText(sf::RenderWindow& window, const sf::Font& font,
+                      const sf::String& value, sf::Vector2f center,
+                      unsigned int size, sf::Color color) {
+    sf::Text text(font, value, size);
+    const sf::FloatRect bounds = text.getLocalBounds();
+    text.setOrigin({
+        bounds.position.x + bounds.size.x * 0.5f,
+        bounds.position.y + bounds.size.y * 0.5f
+    });
+    text.setPosition(center);
+    text.setFillColor(color);
+    window.draw(text);
+}
+
+sf::Vector2f windowCenter(const sf::RenderWindow& window) {
+    const sf::Vector2u size = window.getSize();
+    return {
+        static_cast<float>(size.x) * 0.5f,
+        static_cast<float>(size.y) * 0.5f
+    };
+}
+
+void drawDimmer(sf::RenderWindow& window) {
+    const sf::Vector2u size = window.getSize();
+    sf::RectangleShape overlay({
+        static_cast<float>(size.x),
+        static_cast<float>(size.y)
+    });
+    overlay.setFillColor(sf::Color(0, 0, 0, 165));
+    window.draw(overlay);
+}
+
+} // namespace
+
 Renderer::Renderer(const std::string& fontPath) {
-    // 1. 建構子載入字型：將 loadFromFile 改為 openFromFile
     m_fontLoaded = m_font.openFromFile(fontPath);
-
     if (!m_fontLoaded) {
-        std::cerr << "[Warning] Font not loaded: " << fontPath << "\n";
+        std::cerr << "[Warning] Font not loaded: " << fontPath << '\n';
     }
 }
 
-/**
- * [組員 B 任務 2] 主繪製流程控制
- * 實作要求：
- * - MainMenu: 僅呼叫 drawMainMenu(window)
- * - Playing:  依序呼叫 drawBoard -> drawTetromino(ghost, true) -> drawTetromino(current, false) -> drawHUD
- * - Paused:   先畫出遊戲畫面，再疊加 drawPauseOverlay(window)
- * - GameOver: 先畫出遊戲畫面，再疊加 drawGameOverOverlay(window, session.getScore())
- */
 void Renderer::render(sf::RenderWindow& window, const GameSession& session, GameState state) {
     if (state == GameState::MainMenu) {
         drawMainMenu(window);
         return;
     }
 
-    // 繪製遊戲主體
     drawBoard(window, session.getBoard());
     drawTetromino(window, session.getGhostPiece(), true);
     drawTetromino(window, session.getCurrentPiece(), false);
     drawHUD(window, session);
 
-    // 依狀態疊加半透明遮罩介面
     if (state == GameState::Paused) {
         drawPauseOverlay(window);
     } else if (state == GameState::GameOver) {
@@ -44,108 +75,221 @@ void Renderer::render(sf::RenderWindow& window, const GameSession& session, Game
     }
 }
 
-/**
- * [組員 B 任務 3] 繪製棋盤底圖、格線與所有已固定方塊
- * 座標換算重要提醒：
- * - 棋盤陣列 y = 0 ~ 3 是隱藏緩衝區，**不應繪製**！
- * - 請從 y = BUFFER_HEIGHT (4) 走訪到 TOTAL_HEIGHT - 1 (23)
- * - 顯示列號 visibleY = y - BUFFER_HEIGHT (範圍 0 ~ 19)
- * - 像素座標：
- *     pixelX = BOARD_OFFSET_X + x * CELL_SIZE
- *     pixelY = BOARD_OFFSET_Y + visibleY * CELL_SIZE
- */
 void Renderer::drawBoard(sf::RenderWindow& window, const Board& board) {
-    // 1. 畫棋盤背景框（10 * CELL_SIZE 寬，20 * CELL_SIZE 高）
-    sf::RectangleShape bg(sf::Vector2f(BOARD_WIDTH * CELL_SIZE, VISIBLE_HEIGHT * CELL_SIZE));
-    bg.setPosition({BOARD_OFFSET_X, BOARD_OFFSET_Y});
-    bg.setFillColor(sf::Color(15, 15, 22));
-    bg.setOutlineThickness(2.0f);
-    bg.setOutlineColor(sf::Color(100, 100, 120));
-    window.draw(bg);
+    const float boardPixelWidth = static_cast<float>(BOARD_WIDTH * CELL_SIZE);
+    const float boardPixelHeight = static_cast<float>(VISIBLE_HEIGHT * CELL_SIZE);
 
-    // TODO:
-    // 2. 繪製淺色背景格線（增加對齊手感）
-    // 3. 走訪 y = BUFFER_HEIGHT ~ TOTAL_HEIGHT-1, x = 0 ~ BOARD_WIDTH-1
-    //    若 board.getCell(x, y).isOccupied()，呼叫 drawCell() 繪製對應顏色的方塊
-    (void)board;
+    sf::RectangleShape background({boardPixelWidth, boardPixelHeight});
+    background.setPosition({BOARD_OFFSET_X, BOARD_OFFSET_Y});
+    background.setFillColor(sf::Color(15, 15, 22));
+    background.setOutlineThickness(2.0f);
+    background.setOutlineColor(sf::Color(100, 100, 120));
+    window.draw(background);
+
+    const sf::Color gridColor(43, 45, 57);
+    for (int x = 1; x < BOARD_WIDTH; ++x) {
+        sf::RectangleShape line({1.0f, boardPixelHeight});
+        line.setPosition({
+            BOARD_OFFSET_X + static_cast<float>(x * CELL_SIZE),
+            BOARD_OFFSET_Y
+        });
+        line.setFillColor(gridColor);
+        window.draw(line);
+    }
+    for (int y = 1; y < VISIBLE_HEIGHT; ++y) {
+        sf::RectangleShape line({boardPixelWidth, 1.0f});
+        line.setPosition({
+            BOARD_OFFSET_X,
+            BOARD_OFFSET_Y + static_cast<float>(y * CELL_SIZE)
+        });
+        line.setFillColor(gridColor);
+        window.draw(line);
+    }
+
+    for (int y = BUFFER_HEIGHT; y < TOTAL_HEIGHT; ++y) {
+        for (int x = 0; x < BOARD_WIDTH; ++x) {
+            const Cell cell = board.getCell(x, y);
+            if (!cell.isOccupied()) {
+                continue;
+            }
+
+            drawCell(
+                window,
+                BOARD_OFFSET_X + static_cast<float>(x * CELL_SIZE),
+                BOARD_OFFSET_Y + static_cast<float>((y - BUFFER_HEIGHT) * CELL_SIZE),
+                getColorByType(cell.type)
+            );
+        }
+    }
 }
 
-/**
- * [組員 B 任務 4] 繪製目前正在下落的方塊（或落地陰影）
- * @param piece   目標方塊
- * @param isGhost true 代表畫落地預測陰影（建議用半透明或空心框），false 代表實體方塊
- *
- * 注意：若方塊的某格座標仍在隱藏區 (p.y < BUFFER_HEIGHT)，該格請跳過不要繪製
- */
 void Renderer::drawTetromino(sf::RenderWindow& window, const Tetromino& piece, bool isGhost) {
-    if (piece.getType() == TetrominoType::None) return;
+    if (piece.getType() == TetrominoType::None) {
+        return;
+    }
 
-    // TODO: 取得 piece.getWorldBlocks()，過濾掉 p.y < BUFFER_HEIGHT 的格子並呼叫 drawCell()
-    (void)window; (void)isGhost;
+    const sf::Color color = getColorByType(piece.getType());
+    for (const Point& block : piece.getWorldBlocks()) {
+        if (block.x < 0 || block.x >= BOARD_WIDTH ||
+            block.y < BUFFER_HEIGHT || block.y >= TOTAL_HEIGHT) {
+            continue;
+        }
+
+        drawCell(
+            window,
+            BOARD_OFFSET_X + static_cast<float>(block.x * CELL_SIZE),
+            BOARD_OFFSET_Y + static_cast<float>((block.y - BUFFER_HEIGHT) * CELL_SIZE),
+            color,
+            isGhost
+        );
+    }
 }
 
-/**
- * [組員 B 任務 5] 繪製右側資訊欄 (HUD)
- * 顯示內容建議（放置於棋盤右側，例如 x = BOARD_OFFSET_X + BOARD_WIDTH * CELL_SIZE + 30）：
- * 1. "NEXT" 預覽框（呼叫 drawNextPreview）
- * 2. SCORE（分數）、LEVEL（等級）、LINES（消除行數）
- * 3. 簡易按鍵操作提示（方向鍵移動、空白鍵硬降、P 暫停）
- * 注意：繪製文字前需先檢查 if (!m_fontLoaded) return;
- */
 void Renderer::drawHUD(sf::RenderWindow& window, const GameSession& session) {
+    constexpr float hudOffsetX =
+        BOARD_OFFSET_X + static_cast<float>(BOARD_WIDTH * CELL_SIZE) + 22.0f;
+    if (m_fontLoaded) {
+        drawText(window, m_font, "NEXT", {hudOffsetX, 55.0f}, 19, sf::Color(200, 205, 220));
+    }
     drawNextPreview(window, session.getNextType());
-    if (!m_fontLoaded) return;
 
-    // TODO: 使用 sf::Text 繪製分數、等級、消除行數與操作說明
-    (void)window;
+    if (!m_fontLoaded) {
+        return;
+    }
+
+    const sf::Color labelColor(150, 158, 177);
+    const sf::Color valueColor(238, 241, 250);
+    drawText(window, m_font, "SCORE", {hudOffsetX, 224.0f}, 15, labelColor);
+    drawText(window, m_font, std::to_string(session.getScore()),
+             {hudOffsetX, 246.0f}, 27, valueColor);
+    drawText(window, m_font, "LEVEL", {hudOffsetX, 298.0f}, 15, labelColor);
+    drawText(window, m_font, std::to_string(session.getLevel()),
+             {hudOffsetX, 320.0f}, 25, valueColor);
+    drawText(window, m_font, "LINES", {hudOffsetX, 365.0f}, 15, labelColor);
+    drawText(window, m_font, std::to_string(session.getLinesCleared()),
+             {hudOffsetX, 387.0f}, 25, valueColor);
+
+    drawText(window, m_font, "CONTROLS", {hudOffsetX, 446.0f}, 15, labelColor);
+    drawText(window, m_font, "Move: Left / Right", {hudOffsetX, 472.0f}, 13, valueColor);
+    drawText(window, m_font, "Soft drop: Down", {hudOffsetX, 496.0f}, 13, valueColor);
+    drawText(window, m_font, "Hard drop: Space", {hudOffsetX, 520.0f}, 13, valueColor);
+    drawText(window, m_font, "Rotate: Up / Z", {hudOffsetX, 544.0f}, 13, valueColor);
+    drawText(window, m_font, "Pause: P", {hudOffsetX, 568.0f}, 13, valueColor);
 }
 
-/**
- * [組員 B 任務 6] 繪製 Next 方塊預覽框
- * 提示：呼叫 Tetromino::getShapeOffsets(nextType, 0) 即可拿到 4 個相對座標，
- *       無需存取整個棋盤，直接畫在預覽框內即可。
- */
 void Renderer::drawNextPreview(sf::RenderWindow& window, TetrominoType nextType) {
-    // TODO: 畫出預覽外框與下一顆方塊的縮圖
-    (void)window; (void)nextType;
+    constexpr float hudOffsetX =
+        BOARD_OFFSET_X + static_cast<float>(BOARD_WIDTH * CELL_SIZE) + 22.0f;
+    constexpr float boxTop = 82.0f;
+    constexpr float boxWidth = 188.0f;
+    constexpr float boxHeight = 120.0f;
+
+    sf::RectangleShape frame({boxWidth, boxHeight});
+    frame.setPosition({hudOffsetX, boxTop});
+    frame.setFillColor(sf::Color(19, 20, 29));
+    frame.setOutlineThickness(1.0f);
+    frame.setOutlineColor(sf::Color(76, 80, 99));
+    window.draw(frame);
+
+    if (nextType == TetrominoType::None) {
+        return;
+    }
+
+    const auto offsets = Tetromino::getShapeOffsets(nextType, 0);
+    int minX = offsets[0].x;
+    int maxX = offsets[0].x;
+    int minY = offsets[0].y;
+    int maxY = offsets[0].y;
+    for (const Point& offset : offsets) {
+        minX = std::min(minX, offset.x);
+        maxX = std::max(maxX, offset.x);
+        minY = std::min(minY, offset.y);
+        maxY = std::max(maxY, offset.y);
+    }
+
+    constexpr float tileSize = 20.0f;
+    const float shapeWidth = static_cast<float>(maxX - minX + 1) * tileSize;
+    const float shapeHeight = static_cast<float>(maxY - minY + 1) * tileSize;
+    const float startX = hudOffsetX + (boxWidth - shapeWidth) * 0.5f -
+                         static_cast<float>(minX) * tileSize;
+    const float startY = boxTop + (boxHeight - shapeHeight) * 0.5f -
+                         static_cast<float>(minY) * tileSize;
+    const sf::Color color = getColorByType(nextType);
+
+    for (const Point& offset : offsets) {
+        sf::RectangleShape block({tileSize - 2.0f, tileSize - 2.0f});
+        block.setPosition({
+            startX + static_cast<float>(offset.x) * tileSize + 1.0f,
+            startY + static_cast<float>(offset.y) * tileSize + 1.0f
+        });
+        block.setFillColor(color);
+        window.draw(block);
+    }
 }
 
-/**
- * [組員 B 任務 7] 繪製主選單畫面
- * 顯示遊戲標題 "TETRIS" 與 "Press ENTER to Start" 提示文字
- */
 void Renderer::drawMainMenu(sf::RenderWindow& window) {
-    if (!m_fontLoaded) return;
-    // TODO: 設計置中的主選單標題與開始提示
-    (void)window;
+    const sf::Vector2u size = window.getSize();
+    sf::RectangleShape backdrop({
+        static_cast<float>(size.x),
+        static_cast<float>(size.y)
+    });
+    backdrop.setFillColor(sf::Color(12, 14, 22));
+    window.draw(backdrop);
+
+    const sf::Vector2f center = windowCenter(window);
+    sf::RectangleShape accent({8.0f, 144.0f});
+    accent.setPosition({center.x - 190.0f, center.y - 72.0f});
+    accent.setFillColor(sf::Color(0, 210, 220));
+    window.draw(accent);
+
+    if (!m_fontLoaded) {
+        return;
+    }
+
+    drawCenteredText(window, m_font, "TETRIS",
+                     {center.x, center.y - 34.0f}, 56, sf::Color(240, 244, 255));
+    drawCenteredText(window, m_font, "Press ENTER to Start",
+                     {center.x, center.y + 48.0f}, 22, sf::Color(170, 182, 203));
 }
 
-/**
- * [組員 B 任務 8] 繪製暫停半透明遮罩與 "PAUSED" 文字
- */
 void Renderer::drawPauseOverlay(sf::RenderWindow& window) {
-    // TODO: 畫一層全螢幕半透明黑色 sf::Color(0, 0, 0, 150) 與文字
-    (void)window;
+    drawDimmer(window);
+    if (!m_fontLoaded) {
+        return;
+    }
+
+    const sf::Vector2f center = windowCenter(window);
+    drawCenteredText(window, m_font, "PAUSED",
+                     {center.x, center.y - 18.0f}, 44, sf::Color::White);
+    drawCenteredText(window, m_font, "Press P or ESC to resume",
+                     {center.x, center.y + 34.0f}, 18, sf::Color(205, 210, 222));
 }
 
-/**
- * [組員 B 任務 9] 繪製結算遮罩、最終分數與 "Press R to Restart" 提示
- */
 void Renderer::drawGameOverOverlay(sf::RenderWindow& window, int finalScore) {
-    // TODO: 畫出半透明遮罩、GAME OVER 標題、finalScore 與重開提示
-    (void)window; (void)finalScore;
+    drawDimmer(window);
+    if (!m_fontLoaded) {
+        return;
+    }
+
+    const sf::Vector2f center = windowCenter(window);
+    drawCenteredText(window, m_font, "GAME OVER",
+                     {center.x, center.y - 62.0f}, 42, sf::Color(255, 110, 110));
+    drawCenteredText(window, m_font, "Score: " + std::to_string(finalScore),
+                     {center.x, center.y - 6.0f}, 23, sf::Color::White);
+    drawCenteredText(window, m_font, "Press R to Restart",
+                     {center.x, center.y + 48.0f}, 18, sf::Color(205, 210, 222));
 }
 
-/**
- * [組員 B 任務 10] 繪製單一格方塊的視覺樣式
- * 技巧：將大小設為 (CELL_SIZE - 2, CELL_SIZE - 2) 並位移 +1px，即可自然呈現格線間距
- */
-void Renderer::drawCell(sf::RenderWindow& window, float pixelX, float pixelY, sf::Color color, bool isGhost) {
-    sf::RectangleShape rect(sf::Vector2f(CELL_SIZE - 2.0f, CELL_SIZE - 2.0f));
+void Renderer::drawCell(sf::RenderWindow& window, float pixelX, float pixelY,
+                        sf::Color color, bool isGhost) {
+    sf::RectangleShape rect({
+        static_cast<float>(CELL_SIZE) - 2.0f,
+        static_cast<float>(CELL_SIZE) - 2.0f
+    });
     rect.setPosition({pixelX + 1.0f, pixelY + 1.0f});
 
     if (isGhost) {
-        rect.setFillColor(sf::Color(color.r, color.g, color.b, 50)); // 半透明填色
+        rect.setFillColor(sf::Color(color.r, color.g, color.b, 50));
         rect.setOutlineThickness(1.5f);
         rect.setOutlineColor(sf::Color(color.r, color.g, color.b, 180));
     } else {
@@ -154,19 +298,16 @@ void Renderer::drawCell(sf::RenderWindow& window, float pixelX, float pixelY, sf
     window.draw(rect);
 }
 
-/**
- * 標準俄羅斯方塊配色表（組員 B 可自由美化配色）
- */
 sf::Color Renderer::getColorByType(TetrominoType type) {
     switch (type) {
-        case TetrominoType::I:       return sf::Color(0, 240, 240);   // 青色
-        case TetrominoType::O:       return sf::Color(240, 240, 0);   // 黃色
-        case TetrominoType::T:       return sf::Color(160, 0, 240);   // 紫色
-        case TetrominoType::S:       return sf::Color(0, 240, 0);     // 綠色
-        case TetrominoType::Z:       return sf::Color(240, 0, 0);     // 紅色
-        case TetrominoType::J:       return sf::Color(0, 0, 240);     // 藍色
-        case TetrominoType::L:       return sf::Color(240, 160, 0);   // 橘色
-        case TetrominoType::Garbage: return sf::Color(120, 120, 120); // 灰色
+        case TetrominoType::I:       return sf::Color(0, 240, 240);
+        case TetrominoType::O:       return sf::Color(240, 240, 0);
+        case TetrominoType::T:       return sf::Color(160, 0, 240);
+        case TetrominoType::S:       return sf::Color(0, 240, 0);
+        case TetrominoType::Z:       return sf::Color(240, 0, 0);
+        case TetrominoType::J:       return sf::Color(0, 0, 240);
+        case TetrominoType::L:       return sf::Color(240, 160, 0);
+        case TetrominoType::Garbage: return sf::Color(120, 120, 120);
         default:                     return sf::Color::Transparent;
     }
 }
