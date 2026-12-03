@@ -59,11 +59,42 @@ enum class InputAction {
 // ==========================================
 // 5. 整體場景狀態機
 // ==========================================
+// 擴充 GameState：加入 ModeSelect
 enum class GameState {
-    MainMenu,     // 主選單
-    Playing,      // 遊玩中
-    Paused,       // 暫停
-    GameOver      // 遊戲結束
+    MainMenu,
+    ModeSelect, // [Phase 2 新增] 模式選擇畫面
+    Playing,
+    Paused,
+    GameOver
+};
+
+// 擴充 InputAction：確保包含 Hold 與 UseItem（若已存在則維持原樣）
+// MoveLeft, MoveRight, SoftDrop, HardDrop, RotateCW, RotateCCW, Hold, UseItem
+
+// [Phase 2 新增] 遊玩模式類型
+enum class GameModeType {
+    Marathon = 0,     // 經典無盡
+    Sprint = 1,       // 40 行競速
+    Ultra = 2,        // 限時 2 分鐘高分
+    ItemSurvival = 3  // 單人道具生存
+};
+
+// [Phase 2 新增] 道具類型（若 Types.h 已有 ItemType 請直接對齊擴充）
+enum class ItemType {
+    None = 0,
+    ClearBottom2, // [Phase 2 單人實作] 立即消除自身最底層 2 行
+    SlowGravity,  // [Phase 2 單人實作] 自身下落速度減半（持續 10 秒）
+    ScoreBoost,   // [Phase 2 單人實作] 接下來 15 秒消行分數加倍
+    SendGarbage,  // [Phase 3 連線預留] 傳送垃圾行給對手
+    FogMask       // [Phase 3 連線預留] 遮蔽對手視野
+};
+
+// [Phase 2 新增] 單局統計數據（供 GameMode 判定與 Renderer 顯示）
+struct MatchStats {
+    int score = 0;
+    int linesCleared = 0;
+    int level = 1;
+    float elapsedTime = 0.0f;
 };
 
 // ==========================================
