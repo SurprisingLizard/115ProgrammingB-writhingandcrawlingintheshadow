@@ -1,15 +1,25 @@
 #include "GameMode.h"
+#include <algorithm>
 
 namespace Tetris {
 
 /**
  * [組員 A 任務 21] 模式工廠函式
  * 實作要求：依 type 回傳對應的 std::make_unique<...Mode>() 實例
- * 備註：目前預設回傳 MarathonMode，避免尚未實作前產生空指標
+ * 未知列舉值回退至 Marathon，避免回傳空指標。
  */
 std::unique_ptr<GameMode> GameMode::create(GameModeType type) {
-    (void)type;
-    // TODO: 使用 switch (type) 回傳對應模式物件
+    switch (type) {
+        case GameModeType::Marathon:
+            return std::make_unique<MarathonMode>();
+        case GameModeType::Sprint:
+            return std::make_unique<SprintMode>();
+        case GameModeType::Ultra:
+            return std::make_unique<UltraMode>();
+        case GameModeType::ItemSurvival:
+            return std::make_unique<ItemSurvivalMode>();
+    }
+
     return std::make_unique<MarathonMode>();
 }
 
@@ -20,15 +30,19 @@ std::unique_ptr<GameMode> GameMode::create(GameModeType type) {
  * - onLinesCleared: 沿用 1/2/3/4 行計分 (100/300/500/800 * level)，每 10 行升 1 級
  */
 float MarathonMode::getFallInterval(int level) const {
-    (void)level;
-    // TODO: 實作無盡模式速度曲線
-    return 0.8f;
+    return std::max(0.1f, 0.8f - static_cast<float>(std::max(1, level) - 1) * 0.07f);
 }
 
 void MarathonMode::onLinesCleared(int lines, MatchStats& stats) const {
-    (void)lines;
-    (void)stats;
-    // TODO: 更新 stats.linesCleared, stats.score, stats.level
+    if (lines <= 0) {
+        return;
+    }
+
+    static constexpr int lineScores[] = {0, 100, 300, 500, 800};
+    const int scoreLines = std::min(lines, 4);
+    stats.score += lineScores[scoreLines] * std::max(1, stats.level);
+    stats.linesCleared += lines;
+    stats.level = 1 + stats.linesCleared / 10;
 }
 
 /**
@@ -40,20 +54,23 @@ void MarathonMode::onLinesCleared(int lines, MatchStats& stats) const {
  */
 float SprintMode::getFallInterval(int level) const {
     (void)level;
-    // TODO: 回傳競速模式固定間隔
     return 0.65f;
 }
 
 void SprintMode::onLinesCleared(int lines, MatchStats& stats) const {
-    (void)lines;
-    (void)stats;
-    // TODO: 更新消行數與基礎分數
+    if (lines <= 0) {
+        return;
+    }
+
+    static constexpr int lineScores[] = {0, 100, 300, 500, 800};
+    const int scoreLines = std::min(lines, 4);
+    stats.score += lineScores[scoreLines] * std::max(1, stats.level);
+    stats.linesCleared += lines;
+    stats.level = 1 + stats.linesCleared / 10;
 }
 
 bool SprintMode::isVictory(const MatchStats& stats) const {
-    (void)stats;
-    // TODO: 檢查是否達成目標行數
-    return false;
+    return stats.linesCleared >= m_targetLines;
 }
 
 /**
@@ -64,21 +81,23 @@ bool SprintMode::isVictory(const MatchStats& stats) const {
  * - isTimeUp: stats.elapsedTime >= m_timeLimit 時回傳 true
  */
 float UltraMode::getFallInterval(int level) const {
-    (void)level;
-    // TODO: 實作限時模式速度
-    return 0.7f;
+    return std::max(0.1f, 0.7f - static_cast<float>(std::max(1, level) - 1) * 0.04f);
 }
 
 void UltraMode::onLinesCleared(int lines, MatchStats& stats) const {
-    (void)lines;
-    (void)stats;
-    // TODO: 更新限時模式分數與行數
+    if (lines <= 0) {
+        return;
+    }
+
+    static constexpr int lineScores[] = {0, 100, 300, 500, 800};
+    const int scoreLines = std::min(lines, 4);
+    stats.score += lineScores[scoreLines] * std::max(1, stats.level);
+    stats.linesCleared += lines;
+    stats.level = 1 + stats.linesCleared / 10;
 }
 
 bool UltraMode::isTimeUp(const MatchStats& stats) const {
-    (void)stats;
-    // TODO: 檢查是否達到時間上限
-    return false;
+    return stats.elapsedTime >= m_timeLimit;
 }
 
 /**
@@ -88,15 +107,19 @@ bool UltraMode::isTimeUp(const MatchStats& stats) const {
  * - onLinesCleared: 更新分數、消行數與等級
  */
 float ItemSurvivalMode::getFallInterval(int level) const {
-    (void)level;
-    // TODO: 實作道具生存模式速度
-    return 0.75f;
+    return std::max(0.12f, 0.75f - static_cast<float>(std::max(1, level) - 1) * 0.04f);
 }
 
 void ItemSurvivalMode::onLinesCleared(int lines, MatchStats& stats) const {
-    (void)lines;
-    (void)stats;
-    // TODO: 更新分數與等級
+    if (lines <= 0) {
+        return;
+    }
+
+    static constexpr int lineScores[] = {0, 100, 300, 500, 800};
+    const int scoreLines = std::min(lines, 4);
+    stats.score += lineScores[scoreLines] * std::max(1, stats.level);
+    stats.linesCleared += lines;
+    stats.level = 1 + stats.linesCleared / 10;
 }
 
 } // namespace Tetris

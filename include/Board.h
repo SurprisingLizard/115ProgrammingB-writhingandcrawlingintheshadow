@@ -28,6 +28,9 @@ public:
     // [Phase 3 預留接口] 從棋盤底部插入指定數量的垃圾行（每行留一個隨機空洞）
     void addGarbageLines(int count);
 
+    // 移除底部指定行數，並讓上方格子下移填補空間
+    void clearBottomLines(int count);
+
     // 唯讀取得指定座標的格子狀態（若越界應回傳空白 Cell，不可當機）
     Cell getCell(int x, int y) const;
 

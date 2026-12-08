@@ -38,7 +38,12 @@ enum class ItemType : std::uint8_t {
     None = 0,
     ClearBottomRows, // 消除最底層 2 行
     SlowDown,        // 暫時減緩下落速度
-    GarbageAttack    // 對對手送出垃圾行
+    GarbageAttack,   // 對對手送出垃圾行
+    ClearBottom2 = ClearBottomRows,
+    SlowGravity = SlowDown,
+    ScoreBoost = 4,
+    SendGarbage = GarbageAttack,
+    FogMask = 5
 };
 
 // ==========================================
@@ -77,16 +82,6 @@ enum class GameModeType {
     Sprint = 1,       // 40 行競速
     Ultra = 2,        // 限時 2 分鐘高分
     ItemSurvival = 3  // 單人道具生存
-};
-
-// [Phase 2 新增] 道具類型（若 Types.h 已有 ItemType 請直接對齊擴充）
-enum class ItemType {
-    None = 0,
-    ClearBottom2, // [Phase 2 單人實作] 立即消除自身最底層 2 行
-    SlowGravity,  // [Phase 2 單人實作] 自身下落速度減半（持續 10 秒）
-    ScoreBoost,   // [Phase 2 單人實作] 接下來 15 秒消行分數加倍
-    SendGarbage,  // [Phase 3 連線預留] 傳送垃圾行給對手
-    FogMask       // [Phase 3 連線預留] 遮蔽對手視野
 };
 
 // [Phase 2 新增] 單局統計數據（供 GameMode 判定與 Renderer 顯示）

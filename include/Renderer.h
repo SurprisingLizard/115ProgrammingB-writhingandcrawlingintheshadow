@@ -11,17 +11,20 @@ public:
     explicit Renderer(const std::string& fontPath);
 
     // 主繪製入口：由 main.cpp 每幀呼叫，根據 GameState 決定繪製內容
-    void render(sf::RenderWindow& window, const GameSession& session, GameState state);
+    void render(sf::RenderWindow& window, const GameSession& session, GameState state,
+                GameModeType selectedMode = GameModeType::Marathon);
 
 private:
     // 繪製拆分輔助函式（建議組員 B 依序實作）
     void drawBoard(sf::RenderWindow& window, const Board& board);
     void drawTetromino(sf::RenderWindow& window, const Tetromino& piece, bool isGhost = false);
     void drawHUD(sf::RenderWindow& window, const GameSession& session);
-    void drawNextPreview(sf::RenderWindow& window, TetrominoType nextType);
+    void drawPiecePreview(sf::RenderWindow& window, TetrominoType type,
+                          const sf::String& label, float offsetX, float boxTop);
     void drawMainMenu(sf::RenderWindow& window);
+    void drawModeSelect(sf::RenderWindow& window, GameModeType selectedMode);
     void drawPauseOverlay(sf::RenderWindow& window);
-    void drawGameOverOverlay(sf::RenderWindow& window, int finalScore);
+    void drawGameOverOverlay(sf::RenderWindow& window, const GameSession& session);
 
     // 繪製單一格方塊（含邊框與內縮效果）
     void drawCell(sf::RenderWindow& window, float pixelX, float pixelY, sf::Color color, bool isGhost = false);

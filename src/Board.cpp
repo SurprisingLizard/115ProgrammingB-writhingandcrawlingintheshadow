@@ -1,5 +1,7 @@
 
 #include "Board.h"
+#include <algorithm>
+#include <random>
 
 namespace Tetris {
 
@@ -132,8 +134,36 @@ bool Board::isTopOut() const {
 // [Phase 3 預留任務] 插入垃圾行
 // ==========================================
 void Board::addGarbageLines(int count) {
-    // Phase 3 再實作
-    (void)count;
+    if (count <= 0) {
+        return;
+    }
+
+    static std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> holeDistribution(0, BOARD_WIDTH - 1);
+    const int linesToAdd = std::min(count, TOTAL_HEIGHT);
+
+    for (int line = 0; line < linesToAdd; ++line) {
+        for (int y = 0; y < TOTAL_HEIGHT - 1; ++y) {
+            m_grid[y] = m_grid[y + 1];
+        }
+
+        const int hole = holeDistribution(rng);
+        for (int x = 0; x < BOARD_WIDTH; ++x) {
+            m_grid[TOTAL_HEIGHT - 1][x] = x == hole
+                ? Cell{}
+                : Cell{TetrominoType::Garbage, ItemType::None};
+        }
+    }
+}
+
+void Board::clearBottomLines(int count) {
+    const int linesToClear = std::clamp(count, 0, TOTAL_HEIGHT);
+    for (int line = 0; line < linesToClear; ++line) {
+        for (int y = TOTAL_HEIGHT - 1; y > 0; --y) {
+            m_grid[y] = m_grid[y - 1];
+        }
+        m_grid[0] = {};
+    }
 }
 
 // ==========================================
