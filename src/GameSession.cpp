@@ -1,263 +1,297 @@
-
 #include "GameSession.h"
+
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 #include <random>
 
 namespace Tetris {
+namespace {
+
+ItemType randomSurvivalItem() {
+    static std::mt19937 rng(std::random_device{}());
+    static constexpr ItemType items[] = {
+        ItemType::ClearBottom2,
+        ItemType::SlowGravity,
+        ItemType::ScoreBoost
+    };
+    std::uniform_int_distribution<std::size_t> distribution(0, std::size(items) - 1);
+    return items[distribution(rng)];
+}
+
+} // namespace
 
 GameSession::GameSession() {
     reset();
 }
 
-// ==========================================
-// [組員 A 任務 12] 重置整局遊戲
-// ==========================================
 void GameSession::reset() {
+    reset(m_mode ? m_mode->getType() : GameModeType::Marathon);
+}
+
+void GameSession::reset(GameModeType mode) {
+    m_mode = GameMode::create(mode);
     m_board.clear();
     m_bag.clear();
-
-    m_score = 0;
-    m_level = 1;
-    m_linesCleared = 0;
+    m_stats = {};
     m_fallTimer = 0.0f;
-    m_gameOver = false;
+    m_garbageTimer = 0.0f;
     m_holdType = TetrominoType::None;
+    m_holdUsedThisTurn = false;
+    m_finished = false;
+    m_victory = false;
+    m_itemManager.reset();
 
     m_nextType = drawFromBag();
     spawnNextPiece();
 }
 
-// ==========================================
-// [組員 A 任務 13] 處理玩家輸入
-// ==========================================
 void GameSession::handleInput(InputAction action) {
-
-    if (m_gameOver) return;
+    if (m_finished) {
+        return;
+    }
 
     switch (action) {
-
         case InputAction::MoveLeft:
             tryMove(-1, 0);
             break;
-
         case InputAction::MoveRight:
             tryMove(1, 0);
             break;
-
         case InputAction::SoftDrop:
             if (tryMove(0, 1)) {
-                m_score += 1;
+                ++m_stats.score;
                 m_fallTimer = 0.0f;
             }
             break;
-
         case InputAction::HardDrop:
             while (tryMove(0, 1)) {
-                m_score += 2;
+                m_stats.score += 2;
             }
-
             lockAndSpawn();
             break;
-
         case InputAction::RotateCW:
             tryRotate(true);
             break;
-
         case InputAction::RotateCCW:
             tryRotate(false);
             break;
-
-        default:
-            // Hold 與 UseItem 留待後續階段實作
+        case InputAction::Hold:
+            holdCurrentPiece();
+            break;
+        case InputAction::UseItem:
+            useNextItem();
+            break;
+        case InputAction::None:
             break;
     }
 }
 
-// ==========================================
-// [組員 A 任務 14] 重力自動下落
-// ==========================================
 void GameSession::update(float deltaTime) {
-
-    if (m_gameOver || !(deltaTime > 0.0f))
+    if (m_finished || !std::isfinite(deltaTime) || deltaTime <= 0.0f) {
         return;
+    }
 
-    m_fallTimer += deltaTime;
+    const float dt = std::min(deltaTime, 0.25f);
+    m_stats.elapsedTime += dt;
+    m_itemManager.update(dt);
 
+    if (m_mode->isTimeUp(m_stats)) {
+        finish(true);
+        return;
+    }
+
+    const float garbageInterval = m_mode->getAutoGarbageInterval();
+    if (garbageInterval > 0.0f) {
+        m_garbageTimer += dt;
+        while (m_garbageTimer >= garbageInterval) {
+            m_garbageTimer -= garbageInterval;
+            m_board.addGarbageLines(1);
+            if (m_board.isTopOut() || !m_board.isValidPosition(m_currentPiece)) {
+                finish(false);
+                return;
+            }
+        }
+    }
+
+    m_fallTimer += dt;
     const float interval = getFallInterval();
-
-    while (m_fallTimer >= interval) {
-
+    while (m_fallTimer >= interval && !m_finished) {
         m_fallTimer -= interval;
-
         if (!tryMove(0, 1)) {
             lockAndSpawn();
-            break;
         }
     }
 }
 
-// ==========================================
-// [Phase 3 預留] 接收垃圾行
-// ==========================================
 void GameSession::receiveGarbage(int lines) {
+    if (m_finished || lines <= 0) {
+        return;
+    }
+
     m_board.addGarbageLines(lines);
+    if (m_board.isTopOut() || !m_board.isValidPosition(m_currentPiece)) {
+        finish(false);
+    }
 }
 
-// ==========================================
-// [組員 A 任務 15] 計算落地預測陰影
-// ==========================================
 Tetromino GameSession::getGhostPiece() const {
-
     Tetromino ghost = m_currentPiece;
-
-    if (m_gameOver)
+    if (m_finished) {
         return ghost;
+    }
 
     while (true) {
-
         Tetromino test = ghost;
-
         test.move(0, 1);
-
         if (!m_board.isValidPosition(test)) {
             break;
         }
-
         ghost = test;
     }
-
     return ghost;
 }
 
-// ==========================================
-// [組員 A 任務 16] 嘗試移動
-// ==========================================
+GameModeType GameSession::getModeType() const {
+    return m_mode ? m_mode->getType() : GameModeType::Marathon;
+}
+
+std::string GameSession::getModeName() const {
+    return m_mode ? m_mode->getName() : "Marathon";
+}
+
+float GameSession::getTimeRemaining() const {
+    if (!m_mode || m_mode->getTimeLimit() <= 0.0f) {
+        return 0.0f;
+    }
+    return std::max(0.0f, m_mode->getTimeLimit() - m_stats.elapsedTime);
+}
+
+int GameSession::getTargetLines() const {
+    return m_mode ? m_mode->getTargetLines() : 0;
+}
+
+bool GameSession::isItemEnabled() const {
+    return m_mode && m_mode->isItemEnabled();
+}
+
 bool GameSession::tryMove(int dx, int dy) {
-
     Tetromino candidate = m_currentPiece;
-
     candidate.move(dx, dy);
-
     if (!m_board.isValidPosition(candidate)) {
         return false;
     }
-
     m_currentPiece = candidate;
-
     return true;
 }
 
-// ==========================================
-// [組員 A 任務 17] 旋轉與簡易牆踢
-// ==========================================
 bool GameSession::tryRotate(bool clockwise) {
-
     Tetromino candidate = m_currentPiece;
-
     if (clockwise) {
         candidate.rotateCW();
-    }
-    else {
+    } else {
         candidate.rotateCCW();
     }
 
-    const int offsets[] = {0, -1, 1, -2, 2};
-
+    constexpr int offsets[] = {0, -1, 1, -2, 2};
     for (int dx : offsets) {
-
         Tetromino test = candidate;
-
         test.move(dx, 0);
-
         if (m_board.isValidPosition(test)) {
-
             m_currentPiece = test;
-
             return true;
         }
     }
-
     return false;
 }
 
-// ==========================================
-// [組員 A 任務 18] 固定、消行、計分與升級
-// ==========================================
-void GameSession::lockAndSpawn() {
-
-    // 1. 將目前方塊固定在棋盤上
-    m_board.lockPiece(m_currentPiece);
-
-    // 2. 消除所有滿行
-    int cleared = m_board.clearFullLines();
-
-    // 3. 計算消行分數
-    switch (cleared) {
-
-        case 1:
-            m_score += 100 * m_level;
-            break;
-
-        case 2:
-            m_score += 300 * m_level;
-            break;
-
-        case 3:
-            m_score += 500 * m_level;
-            break;
-
-        case 4:
-            m_score += 800 * m_level;
-            break;
-
-        default:
-            break;
-    }
-
-    // 4. 更新累積消行數與等級
-    m_linesCleared += cleared;
-
-    m_level = 1 + m_linesCleared / 10;
-
-    // 5. 重置重力計時器
-    m_fallTimer = 0.0f;
-
-    // 6. 檢查頂部是否溢出
-    if (m_board.isTopOut()) {
-
-        m_gameOver = true;
-
+void GameSession::holdCurrentPiece() {
+    if (m_holdUsedThisTurn) {
         return;
     }
 
-    // 7. 生成下一顆方塊
-    spawnNextPiece();
-}
+    m_holdUsedThisTurn = true;
+    m_fallTimer = 0.0f;
+    const TetrominoType currentType = m_currentPiece.getType();
 
-// ==========================================
-// [組員 A 任務 19] 生成下一顆方塊
-// ==========================================
-void GameSession::spawnNextPiece() {
+    if (m_holdType == TetrominoType::None) {
+        m_holdType = currentType;
+        spawnNextPiece();
+        return;
+    }
 
-    m_currentPiece = Tetromino(m_nextType);
-
-    m_nextType = drawFromBag();
-
+    m_currentPiece = Tetromino(m_holdType);
+    m_holdType = currentType;
     if (!m_board.isValidPosition(m_currentPiece)) {
-
-        m_gameOver = true;
+        finish(false);
     }
 }
 
-// ==========================================
-// [組員 A 任務 20] 7-Bag 隨機抽籤器
-// ==========================================
+void GameSession::useNextItem() {
+    if (!isItemEnabled()) {
+        return;
+    }
+
+    const ItemEffectPayload effect = m_itemManager.useNextItem();
+    if (!effect.triggered) {
+        return;
+    }
+
+    if (effect.clearSelfBottomLines > 0) {
+        m_board.clearBottomLines(effect.clearSelfBottomLines);
+        if (!m_board.isValidPosition(m_currentPiece)) {
+            finish(false);
+        }
+    }
+}
+
+void GameSession::lockAndSpawn() {
+    m_board.lockPiece(m_currentPiece);
+    const int cleared = m_board.clearFullLines();
+
+    if (cleared > 0) {
+        const int scoreBeforeClear = m_stats.score;
+        m_mode->onLinesCleared(cleared, m_stats);
+        const int scoreEarned = m_stats.score - scoreBeforeClear;
+        m_stats.score = scoreBeforeClear +
+            scoreEarned * m_itemManager.getScoreMultiplier();
+
+        if (isItemEnabled()) {
+            m_itemManager.addItem(randomSurvivalItem());
+        }
+    }
+
+    m_fallTimer = 0.0f;
+    if (m_board.isTopOut()) {
+        finish(false);
+        return;
+    }
+
+    if (m_mode->isVictory(m_stats)) {
+        finish(true);
+        return;
+    }
+
+    m_holdUsedThisTurn = false;
+    spawnNextPiece();
+}
+
+void GameSession::spawnNextPiece() {
+    m_currentPiece = Tetromino(m_nextType);
+    m_nextType = drawFromBag();
+    if (!m_board.isValidPosition(m_currentPiece)) {
+        finish(false);
+    }
+}
+
+void GameSession::finish(bool victory) {
+    m_finished = true;
+    m_victory = victory;
+}
+
 TetrominoType GameSession::drawFromBag() {
-
     static std::mt19937 rng(std::random_device{}());
-
     if (m_bag.empty()) {
-
         m_bag = {
             TetrominoType::I,
             TetrominoType::O,
@@ -267,25 +301,17 @@ TetrominoType GameSession::drawFromBag() {
             TetrominoType::J,
             TetrominoType::L
         };
-
         std::shuffle(m_bag.begin(), m_bag.end(), rng);
     }
 
-    TetrominoType type = m_bag.back();
-
+    const TetrominoType type = m_bag.back();
     m_bag.pop_back();
-
     return type;
 }
 
-// ==========================================
-// 依據等級計算重力下落間隔
-// ==========================================
 float GameSession::getFallInterval() const {
-
-    float interval = 0.8f - (m_level - 1) * 0.07f;
-
-    return (interval < 0.1f) ? 0.1f : interval;
+    return m_mode->getFallInterval(m_stats.level) *
+           m_itemManager.getGravityMultiplier();
 }
 
 } // namespace Tetris

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 namespace Tetris {
@@ -31,20 +32,27 @@ void drawCenteredText(sf::RenderWindow& window, const sf::Font& font,
 }
 
 sf::Vector2f windowCenter(const sf::RenderWindow& window) {
-    const sf::Vector2u size = window.getSize();
-    return {
-        static_cast<float>(size.x) * 0.5f,
-        static_cast<float>(size.y) * 0.5f
-    };
+    return window.getView().getCenter();
+}
+
+sf::Vector2f viewTopLeft(const sf::View& view) {
+    const sf::Vector2f size = view.getSize();
+    const sf::Vector2f center = view.getCenter();
+    return {center.x - size.x * 0.5f, center.y - size.y * 0.5f};
+}
+
+void drawBackdrop(sf::RenderWindow& window, sf::Color color) {
+    const sf::View& view = window.getView();
+    sf::RectangleShape backdrop(view.getSize());
+    backdrop.setPosition(viewTopLeft(view));
+    backdrop.setFillColor(color);
+    window.draw(backdrop);
 }
 
 void drawDimmer(sf::RenderWindow& window) {
-    const sf::Vector2u size = window.getSize();
-    sf::RectangleShape overlay({
-        static_cast<float>(size.x),
-        static_cast<float>(size.y)
-    });
-    overlay.setFillColor(sf::Color(0, 0, 0, 165));
+    sf::RectangleShape overlay(window.getView().getSize());
+    overlay.setPosition(viewTopLeft(window.getView()));
+    overlay.setFillColor(sf::Color(0, 0, 0, 185));
     window.draw(overlay);
 }
 
@@ -57,9 +65,14 @@ Renderer::Renderer(const std::string& fontPath) {
     }
 }
 
-void Renderer::render(sf::RenderWindow& window, const GameSession& session, GameState state) {
+void Renderer::render(sf::RenderWindow& window, const GameSession& session, GameState state,
+                      GameModeType selectedMode) {
     if (state == GameState::MainMenu) {
         drawMainMenu(window);
+        return;
+    }
+    if (state == GameState::ModeSelect) {
+        drawModeSelect(window, selectedMode);
         return;
     }
 
@@ -71,7 +84,7 @@ void Renderer::render(sf::RenderWindow& window, const GameSession& session, Game
     if (state == GameState::Paused) {
         drawPauseOverlay(window);
     } else if (state == GameState::GameOver) {
-        drawGameOverOverlay(window, session.getScore());
+        drawGameOverOverlay(window, session);
     }
 }
 
@@ -148,10 +161,8 @@ void Renderer::drawTetromino(sf::RenderWindow& window, const Tetromino& piece, b
 void Renderer::drawHUD(sf::RenderWindow& window, const GameSession& session) {
     constexpr float hudOffsetX =
         BOARD_OFFSET_X + static_cast<float>(BOARD_WIDTH * CELL_SIZE) + 22.0f;
-    if (m_fontLoaded) {
-        drawText(window, m_font, "NEXT", {hudOffsetX, 55.0f}, 19, sf::Color(200, 205, 220));
-    }
-    drawNextPreview(window, session.getNextType());
+    drawPiecePreview(window, session.getNextType(), "NEXT", hudOffsetX, 82.0f);
+    drawPiecePreview(window, session.getHoldType(), "HOLD [C]", 26.0f, 82.0f);
 
     if (!m_fontLoaded) {
         return;
@@ -169,33 +180,85 @@ void Renderer::drawHUD(sf::RenderWindow& window, const GameSession& session) {
     drawText(window, m_font, std::to_string(session.getLinesCleared()),
              {hudOffsetX, 387.0f}, 25, valueColor);
 
-    drawText(window, m_font, "CONTROLS", {hudOffsetX, 446.0f}, 15, labelColor);
-    drawText(window, m_font, "Move: Left / Right", {hudOffsetX, 472.0f}, 13, valueColor);
-    drawText(window, m_font, "Soft drop: Down", {hudOffsetX, 496.0f}, 13, valueColor);
+    std::string modeInfo = session.getModeName();
+    if (session.getModeType() == GameModeType::Sprint) {
+        modeInfo = "LINES " + std::to_string(session.getLinesCleared()) + " / " +
+                   std::to_string(session.getTargetLines()) + "  " +
+                   std::to_string(static_cast<int>(session.getElapsedTime())) + "s";
+    } else if (session.getModeType() == GameModeType::Ultra) {
+        modeInfo = "TIME LEFT " +
+                   std::to_string(static_cast<int>(session.getTimeRemaining() + 0.99f)) + "s";
+    }
+    drawText(window, m_font, modeInfo, {hudOffsetX, 423.0f}, 13, sf::Color(120, 220, 225));
+
+    drawText(window, m_font, "CONTROLS", {hudOffsetX, 451.0f}, 15, labelColor);
+    drawText(window, m_font, "Move: Left / Right", {hudOffsetX, 476.0f}, 13, valueColor);
+    drawText(window, m_font, "Soft drop: Down", {hudOffsetX, 498.0f}, 13, valueColor);
     drawText(window, m_font, "Hard drop: Space", {hudOffsetX, 520.0f}, 13, valueColor);
-    drawText(window, m_font, "Rotate: Up / Z", {hudOffsetX, 544.0f}, 13, valueColor);
-    drawText(window, m_font, "Pause: P", {hudOffsetX, 568.0f}, 13, valueColor);
+    drawText(window, m_font, "Rotate: Up / Z", {hudOffsetX, 542.0f}, 13, valueColor);
+    drawText(window, m_font, "Pause: P", {hudOffsetX, 564.0f}, 13, valueColor);
+    drawText(window, m_font, "Hold: C", {hudOffsetX, 586.0f}, 13, valueColor);
+    if (session.isItemEnabled()) {
+        drawText(window, m_font, "Use item: E", {hudOffsetX, 608.0f}, 13, valueColor);
+    }
+
+    if (session.isItemEnabled()) {
+        constexpr float slotX = 26.0f;
+        constexpr float slotY = 232.0f;
+        drawText(window, m_font, "ITEMS [E]", {slotX, slotY}, 17, labelColor);
+        const auto& inventory = session.getItemManager().getInventory();
+        for (std::size_t slot = 0; slot < ItemManager::MAX_SLOTS; ++slot) {
+            const float y = slotY + 28.0f + static_cast<float>(slot) * 46.0f;
+            sf::RectangleShape itemSlot({188.0f, 38.0f});
+            itemSlot.setPosition({slotX, y});
+            itemSlot.setFillColor(slot == 0 ? sf::Color(38, 48, 62) : sf::Color(19, 20, 29));
+            itemSlot.setOutlineThickness(1.0f);
+            itemSlot.setOutlineColor(slot == 0 ? sf::Color(0, 210, 220) : sf::Color(76, 80, 99));
+            window.draw(itemSlot);
+
+            if (slot < inventory.size()) {
+                drawText(window, m_font, ItemManager::getItemName(inventory[slot]),
+                         {slotX + 9.0f, y + 9.0f}, 13, valueColor);
+            } else {
+                drawText(window, m_font, "--", {slotX + 9.0f, y + 9.0f}, 13, labelColor);
+            }
+        }
+
+        const ItemManager& items = session.getItemManager();
+        const int slowSeconds = static_cast<int>(items.getSlowRemaining() + 0.99f);
+        const int boostSeconds = static_cast<int>(items.getBoostRemaining() + 0.99f);
+        if (slowSeconds > 0) {
+            drawText(window, m_font, "Slow gravity: " + std::to_string(slowSeconds) + "s",
+                     {slotX, 426.0f}, 13, valueColor);
+        }
+        if (boostSeconds > 0) {
+            drawText(window, m_font, "2x score: " + std::to_string(boostSeconds) + "s",
+                     {slotX, 448.0f}, 13, valueColor);
+        }
+    }
 }
 
-void Renderer::drawNextPreview(sf::RenderWindow& window, TetrominoType nextType) {
-    constexpr float hudOffsetX =
-        BOARD_OFFSET_X + static_cast<float>(BOARD_WIDTH * CELL_SIZE) + 22.0f;
-    constexpr float boxTop = 82.0f;
+void Renderer::drawPiecePreview(sf::RenderWindow& window, TetrominoType type,
+                                const sf::String& label, float offsetX, float boxTop) {
     constexpr float boxWidth = 188.0f;
     constexpr float boxHeight = 120.0f;
 
+    if (m_fontLoaded) {
+        drawText(window, m_font, label, {offsetX, 55.0f}, 19, sf::Color(200, 205, 220));
+    }
+
     sf::RectangleShape frame({boxWidth, boxHeight});
-    frame.setPosition({hudOffsetX, boxTop});
+    frame.setPosition({offsetX, boxTop});
     frame.setFillColor(sf::Color(19, 20, 29));
     frame.setOutlineThickness(1.0f);
     frame.setOutlineColor(sf::Color(76, 80, 99));
     window.draw(frame);
 
-    if (nextType == TetrominoType::None) {
+    if (type == TetrominoType::None) {
         return;
     }
 
-    const auto offsets = Tetromino::getShapeOffsets(nextType, 0);
+    const auto offsets = Tetromino::getShapeOffsets(type, 0);
     int minX = offsets[0].x;
     int maxX = offsets[0].x;
     int minY = offsets[0].y;
@@ -210,11 +273,11 @@ void Renderer::drawNextPreview(sf::RenderWindow& window, TetrominoType nextType)
     constexpr float tileSize = 20.0f;
     const float shapeWidth = static_cast<float>(maxX - minX + 1) * tileSize;
     const float shapeHeight = static_cast<float>(maxY - minY + 1) * tileSize;
-    const float startX = hudOffsetX + (boxWidth - shapeWidth) * 0.5f -
+    const float startX = offsetX + (boxWidth - shapeWidth) * 0.5f -
                          static_cast<float>(minX) * tileSize;
     const float startY = boxTop + (boxHeight - shapeHeight) * 0.5f -
                          static_cast<float>(minY) * tileSize;
-    const sf::Color color = getColorByType(nextType);
+    const sf::Color color = getColorByType(type);
 
     for (const Point& offset : offsets) {
         sf::RectangleShape block({tileSize - 2.0f, tileSize - 2.0f});
@@ -228,13 +291,7 @@ void Renderer::drawNextPreview(sf::RenderWindow& window, TetrominoType nextType)
 }
 
 void Renderer::drawMainMenu(sf::RenderWindow& window) {
-    const sf::Vector2u size = window.getSize();
-    sf::RectangleShape backdrop({
-        static_cast<float>(size.x),
-        static_cast<float>(size.y)
-    });
-    backdrop.setFillColor(sf::Color(12, 14, 22));
-    window.draw(backdrop);
+    drawBackdrop(window, sf::Color(12, 14, 22));
 
     const sf::Vector2f center = windowCenter(window);
     sf::RectangleShape accent({8.0f, 144.0f});
@@ -248,8 +305,49 @@ void Renderer::drawMainMenu(sf::RenderWindow& window) {
 
     drawCenteredText(window, m_font, "TETRIS",
                      {center.x, center.y - 34.0f}, 56, sf::Color(240, 244, 255));
-    drawCenteredText(window, m_font, "Press ENTER to Start",
+    drawCenteredText(window, m_font, "Press ENTER to Choose a Mode",
                      {center.x, center.y + 48.0f}, 22, sf::Color(170, 182, 203));
+}
+
+void Renderer::drawModeSelect(sf::RenderWindow& window, GameModeType selectedMode) {
+    drawBackdrop(window, sf::Color(12, 14, 22));
+
+    if (!m_fontLoaded) {
+        return;
+    }
+
+    constexpr GameModeType modes[] = {
+        GameModeType::Marathon,
+        GameModeType::Sprint,
+        GameModeType::Ultra,
+        GameModeType::ItemSurvival
+    };
+    constexpr const char* names[] = {
+        "Marathon - Endless",
+        "Sprint - Clear 40 Lines",
+        "Ultra - 2 Minute Score",
+        "Item Survival"
+    };
+    const sf::Vector2f center = windowCenter(window);
+    drawCenteredText(window, m_font, "SELECT MODE",
+                     {center.x, center.y - 150.0f}, 38, sf::Color(240, 244, 255));
+
+    for (std::size_t i = 0; i < std::size(modes); ++i) {
+        const bool selected = modes[i] == selectedMode;
+        sf::RectangleShape option({440.0f, 58.0f});
+        option.setOrigin({220.0f, 29.0f});
+        option.setPosition({center.x, center.y - 70.0f + static_cast<float>(i) * 76.0f});
+        option.setFillColor(selected ? sf::Color(34, 52, 65) : sf::Color(19, 20, 29));
+        option.setOutlineThickness(selected ? 2.0f : 1.0f);
+        option.setOutlineColor(selected ? sf::Color(0, 210, 220) : sf::Color(76, 80, 99));
+        window.draw(option);
+        drawCenteredText(window, m_font, names[i],
+                         {center.x, center.y - 70.0f + static_cast<float>(i) * 76.0f},
+                         20, selected ? sf::Color(0, 230, 235) : sf::Color(220, 225, 238));
+    }
+
+    drawCenteredText(window, m_font, "UP / DOWN: Select     ENTER: Start     ESC: Back",
+                     {center.x, center.y + 250.0f}, 16, sf::Color(170, 182, 203));
 }
 
 void Renderer::drawPauseOverlay(sf::RenderWindow& window) {
@@ -265,19 +363,27 @@ void Renderer::drawPauseOverlay(sf::RenderWindow& window) {
                      {center.x, center.y + 34.0f}, 18, sf::Color(205, 210, 222));
 }
 
-void Renderer::drawGameOverOverlay(sf::RenderWindow& window, int finalScore) {
+void Renderer::drawGameOverOverlay(sf::RenderWindow& window, const GameSession& session) {
     drawDimmer(window);
     if (!m_fontLoaded) {
         return;
     }
 
     const sf::Vector2f center = windowCenter(window);
-    drawCenteredText(window, m_font, "GAME OVER",
-                     {center.x, center.y - 62.0f}, 42, sf::Color(255, 110, 110));
-    drawCenteredText(window, m_font, "Score: " + std::to_string(finalScore),
-                     {center.x, center.y - 6.0f}, 23, sf::Color::White);
-    drawCenteredText(window, m_font, "Press R to Restart",
-                     {center.x, center.y + 48.0f}, 18, sf::Color(205, 210, 222));
+    const char* result = session.isVictory()
+        ? (session.getModeType() == GameModeType::Ultra ? "TIME UP" : "VICTORY")
+        : "GAME OVER";
+    drawCenteredText(window, m_font, result,
+                     {center.x, center.y - 62.0f}, 42,
+                     session.isVictory() ? sf::Color(110, 235, 160)
+                                         : sf::Color(255, 110, 110));
+    drawCenteredText(window, m_font, "Score: " + std::to_string(session.getScore()),
+                     {center.x, center.y - 18.0f}, 21, sf::Color::White);
+    drawCenteredText(window, m_font, "Lines: " + std::to_string(session.getLinesCleared()) +
+                     "    Time: " + std::to_string(static_cast<int>(session.getElapsedTime())) + "s",
+                     {center.x, center.y + 20.0f}, 18, sf::Color(205, 210, 222));
+    drawCenteredText(window, m_font, "ENTER / R: Restart     ESC: Menu",
+                     {center.x, center.y + 62.0f}, 17, sf::Color(205, 210, 222));
 }
 
 void Renderer::drawCell(sf::RenderWindow& window, float pixelX, float pixelY,
