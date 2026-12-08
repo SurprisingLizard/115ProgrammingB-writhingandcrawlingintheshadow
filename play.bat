@@ -52,8 +52,9 @@ set "BUILD_RESULT=%ERRORLEVEL%"
 popd
 if not "%BUILD_RESULT%"=="0" goto failed
 
+copy /Y "%SFML_ROOT%\bin\*.dll" "%BUILD_DIR%\" >nul
 set "PATH=%SFML_ROOT%\bin;%PATH%"
-start "" /D "%BUILD_DIR%" "%BUILD_DIR%\tetris.exe"
+start "" /D "%~dp0" "%BUILD_DIR%\tetris.exe"
 exit /b 0
 
 :failed

@@ -18,6 +18,9 @@ std::optional<InputAction> mapKeyToAction(sf::Keyboard::Key key) {
         case sf::Keyboard::Key::Right:
         case sf::Keyboard::Key::D:
             return InputAction::MoveRight;
+        case sf::Keyboard::Key::Down:
+        case sf::Keyboard::Key::S:
+            return InputAction::SoftDrop;
         case sf::Keyboard::Key::Space:
             return InputAction::HardDrop;
         case sf::Keyboard::Key::Up:
@@ -97,9 +100,16 @@ int main() {
     float horizontalRepeatTimer = 0.0f;
     float softDropTimer = 0.0f;
 
+    auto resetInputRepeat = [&]() {
+        repeatDirection = 0;
+        horizontalRepeatTimer = 0.0f;
+        softDropTimer = 0.0f;
+    };
+
     while (window.isOpen()) {
         float dt = clock.restart().asSeconds();
         dt = std::clamp(dt, 0.0f, 0.1f);
+        bool skipUpdateThisFrame = false;
 
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>()) {
@@ -116,7 +126,9 @@ int main() {
                 if (state == GameState::MainMenu) {
                     if (code == sf::Keyboard::Key::Enter) {
                         state = GameState::ModeSelect;
+                        resetInputRepeat();
                         clock.restart();
+                        skipUpdateThisFrame = true;
                     }
                 } else if (state == GameState::ModeSelect) {
                     if (code == sf::Keyboard::Key::Up || code == sf::Keyboard::Key::W) {
@@ -130,7 +142,9 @@ int main() {
                     } else if (code == sf::Keyboard::Key::Enter) {
                         session.reset(selectedMode);
                         state = GameState::Playing;
+                        resetInputRepeat();
                         clock.restart();
+                        skipUpdateThisFrame = true;
                     } else if (code == sf::Keyboard::Key::Escape) {
                         state = GameState::MainMenu;
                     }
@@ -138,75 +152,90 @@ int main() {
                     if (code == sf::Keyboard::Key::Escape ||
                         code == sf::Keyboard::Key::P) {
                         state = GameState::Paused;
+                        resetInputRepeat();
                     } else if (auto action = mapKeyToAction(code)) {
                         session.handleInput(*action);
                         if (*action == InputAction::MoveLeft ||
                             *action == InputAction::MoveRight) {
                             repeatDirection = *action == InputAction::MoveLeft ? -1 : 1;
                             horizontalRepeatTimer = 0.18f;
+                        } else if (*action == InputAction::SoftDrop) {
+                            softDropTimer = 0.0f;
                         }
                     }
                 } else if (state == GameState::Paused) {
                     if (code == sf::Keyboard::Key::Escape ||
                         code == sf::Keyboard::Key::P) {
                         state = GameState::Playing;
+                        resetInputRepeat();
                         clock.restart();
-                        repeatDirection = 0;
-                        softDropTimer = 0.0f;
+                        skipUpdateThisFrame = true;
+                    } else if (code == sf::Keyboard::Key::M) {
+                        state = GameState::ModeSelect;
+                        resetInputRepeat();
+                        skipUpdateThisFrame = true;
                     }
                 } else if (state == GameState::GameOver) {
                     if (code == sf::Keyboard::Key::R ||
                         code == sf::Keyboard::Key::Enter) {
                         session.reset(selectedMode);
                         state = GameState::Playing;
+                        resetInputRepeat();
                         clock.restart();
+                        skipUpdateThisFrame = true;
                     } else if (code == sf::Keyboard::Key::Escape) {
                         state = GameState::ModeSelect;
+                        resetInputRepeat();
                     }
                 }
             }
         }
 
-        if (state == GameState::Playing) {
-            const bool leftHeld =
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) ||
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A);
-            const bool rightHeld =
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right) ||
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D);
-            const int heldDirection = leftHeld == rightHeld ? 0 : (leftHeld ? -1 : 1);
-            if (heldDirection == 0) {
-                repeatDirection = 0;
-                horizontalRepeatTimer = 0.0f;
-            } else if (heldDirection != repeatDirection) {
-                repeatDirection = heldDirection;
-                horizontalRepeatTimer = 0.18f;
-            } else {
-                horizontalRepeatTimer -= dt;
-                if (horizontalRepeatTimer <= 0.0f) {
-                    session.handleInput(heldDirection < 0
-                        ? InputAction::MoveLeft
-                        : InputAction::MoveRight);
-                    horizontalRepeatTimer = 0.045f;
+        if (state == GameState::Playing && !skipUpdateThisFrame) {
+            if (window.hasFocus()) {
+                const bool leftHeld =
+                    sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) ||
+                    sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A);
+                const bool rightHeld =
+                    sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right) ||
+                    sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D);
+                const int heldDirection = leftHeld == rightHeld ? 0 : (leftHeld ? -1 : 1);
+                if (heldDirection == 0) {
+                    repeatDirection = 0;
+                    horizontalRepeatTimer = 0.0f;
+                } else if (heldDirection != repeatDirection) {
+                    repeatDirection = heldDirection;
+                    horizontalRepeatTimer = 0.18f;
+                } else {
+                    horizontalRepeatTimer -= dt;
+                    if (horizontalRepeatTimer <= 0.0f) {
+                        session.handleInput(heldDirection < 0
+                            ? InputAction::MoveLeft
+                            : InputAction::MoveRight);
+                        horizontalRepeatTimer = 0.045f;
+                    }
                 }
-            }
 
-            const bool softDropHeld =
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down) ||
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S);
-            if (softDropHeld) {
-                softDropTimer += dt;
-                while (softDropTimer >= 0.04f) {
-                    session.handleInput(InputAction::SoftDrop);
-                    softDropTimer -= 0.04f;
+                const bool softDropHeld =
+                    sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down) ||
+                    sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S);
+                if (softDropHeld) {
+                    softDropTimer += dt;
+                    while (softDropTimer >= 0.04f) {
+                        session.handleInput(InputAction::SoftDrop);
+                        softDropTimer -= 0.04f;
+                    }
+                } else {
+                    softDropTimer = 0.0f;
                 }
             } else {
-                softDropTimer = 0.0f;
+                resetInputRepeat();
             }
 
             session.update(dt);
             if (session.isGameOver()) {
                 state = GameState::GameOver;
+                resetInputRepeat();
             }
         }
 

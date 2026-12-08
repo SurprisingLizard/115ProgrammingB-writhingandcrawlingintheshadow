@@ -61,10 +61,10 @@ ItemEffectPayload ItemManager::useNextItem() {
     payload.usedItem = item;
 
     switch (item) {
-        case ItemType::ClearBottomRows:
+        case ItemType::ClearBottom2:
             payload.clearSelfBottomLines = 2;
             break;
-        case ItemType::SlowDown:
+        case ItemType::SlowGravity:
             m_slowTimer = 10.0f;
             break;
         case ItemType::ScoreBoost:

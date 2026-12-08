@@ -1,6 +1,8 @@
 #include "Renderer.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <iterator>
 #include <string>
@@ -54,6 +56,16 @@ void drawDimmer(sf::RenderWindow& window) {
     overlay.setPosition(viewTopLeft(window.getView()));
     overlay.setFillColor(sf::Color(0, 0, 0, 185));
     window.draw(overlay);
+}
+
+std::string formatSeconds(float seconds) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof(buffer), "%.1fs", std::max(0.0f, seconds));
+    return buffer;
+}
+
+int ceilSeconds(float seconds) {
+    return seconds > 0.0f ? static_cast<int>(std::ceil(seconds)) : 0;
 }
 
 } // namespace
@@ -184,10 +196,10 @@ void Renderer::drawHUD(sf::RenderWindow& window, const GameSession& session) {
     if (session.getModeType() == GameModeType::Sprint) {
         modeInfo = "LINES " + std::to_string(session.getLinesCleared()) + " / " +
                    std::to_string(session.getTargetLines()) + "  " +
-                   std::to_string(static_cast<int>(session.getElapsedTime())) + "s";
+                   formatSeconds(session.getElapsedTime());
     } else if (session.getModeType() == GameModeType::Ultra) {
         modeInfo = "TIME LEFT " +
-                   std::to_string(static_cast<int>(session.getTimeRemaining() + 0.99f)) + "s";
+                   std::to_string(ceilSeconds(session.getTimeRemaining())) + "s";
     }
     drawText(window, m_font, modeInfo, {hudOffsetX, 423.0f}, 13, sf::Color(120, 220, 225));
 
@@ -225,8 +237,8 @@ void Renderer::drawHUD(sf::RenderWindow& window, const GameSession& session) {
         }
 
         const ItemManager& items = session.getItemManager();
-        const int slowSeconds = static_cast<int>(items.getSlowRemaining() + 0.99f);
-        const int boostSeconds = static_cast<int>(items.getBoostRemaining() + 0.99f);
+        const int slowSeconds = ceilSeconds(items.getSlowRemaining());
+        const int boostSeconds = ceilSeconds(items.getBoostRemaining());
         if (slowSeconds > 0) {
             drawText(window, m_font, "Slow gravity: " + std::to_string(slowSeconds) + "s",
                      {slotX, 426.0f}, 13, valueColor);
@@ -244,9 +256,9 @@ void Renderer::drawPiecePreview(sf::RenderWindow& window, TetrominoType type,
     constexpr float boxHeight = 120.0f;
 
     if (m_fontLoaded) {
-        drawText(window, m_font, label, {offsetX, 55.0f}, 19, sf::Color(200, 205, 220));
+        drawText(window, m_font, label, {offsetX, boxTop - 27.0f}, 19, sf::Color(200, 205, 220));
     }
-
+    
     sf::RectangleShape frame({boxWidth, boxHeight});
     frame.setPosition({offsetX, boxTop});
     frame.setFillColor(sf::Color(19, 20, 29));
@@ -358,9 +370,11 @@ void Renderer::drawPauseOverlay(sf::RenderWindow& window) {
 
     const sf::Vector2f center = windowCenter(window);
     drawCenteredText(window, m_font, "PAUSED",
-                     {center.x, center.y - 18.0f}, 44, sf::Color::White);
+                     {center.x, center.y - 28.0f}, 44, sf::Color::White);
     drawCenteredText(window, m_font, "Press P or ESC to resume",
-                     {center.x, center.y + 34.0f}, 18, sf::Color(205, 210, 222));
+                     {center.x, center.y + 24.0f}, 18, sf::Color(205, 210, 222));
+    drawCenteredText(window, m_font, "Press M for Mode Select",
+                     {center.x, center.y + 54.0f}, 16, sf::Color(170, 182, 203));
 }
 
 void Renderer::drawGameOverOverlay(sf::RenderWindow& window, const GameSession& session) {
@@ -380,7 +394,7 @@ void Renderer::drawGameOverOverlay(sf::RenderWindow& window, const GameSession& 
     drawCenteredText(window, m_font, "Score: " + std::to_string(session.getScore()),
                      {center.x, center.y - 18.0f}, 21, sf::Color::White);
     drawCenteredText(window, m_font, "Lines: " + std::to_string(session.getLinesCleared()) +
-                     "    Time: " + std::to_string(static_cast<int>(session.getElapsedTime())) + "s",
+                     "    Time: " + formatSeconds(session.getElapsedTime()),
                      {center.x, center.y + 20.0f}, 18, sf::Color(205, 210, 222));
     drawCenteredText(window, m_font, "ENTER / R: Restart     ESC: Menu",
                      {center.x, center.y + 62.0f}, 17, sf::Color(205, 210, 222));

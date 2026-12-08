@@ -19,6 +19,18 @@ ItemType randomSurvivalItem() {
     return items[distribution(rng)];
 }
 
+bool hasOccupiedInTopRows(const Board& board, int rowCount) {
+    const int limit = std::min(rowCount, TOTAL_HEIGHT);
+    for (int y = 0; y < limit; ++y) {
+        for (int x = 0; x < BOARD_WIDTH; ++x) {
+            if (board.getCell(x, y).isOccupied()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 GameSession::GameSession() {
@@ -106,9 +118,8 @@ void GameSession::update(float deltaTime) {
         m_garbageTimer += dt;
         while (m_garbageTimer >= garbageInterval) {
             m_garbageTimer -= garbageInterval;
-            m_board.addGarbageLines(1);
-            if (m_board.isTopOut() || !m_board.isValidPosition(m_currentPiece)) {
-                finish(false);
+            receiveGarbage(1);
+            if (m_finished) {
                 return;
             }
         }
@@ -129,8 +140,28 @@ void GameSession::receiveGarbage(int lines) {
         return;
     }
 
-    m_board.addGarbageLines(lines);
-    if (m_board.isTopOut() || !m_board.isValidPosition(m_currentPiece)) {
+    const int linesToAdd = std::min(lines, TOTAL_HEIGHT);
+    const bool pushedOutTop = hasOccupiedInTopRows(m_board, linesToAdd);
+    m_board.addGarbageLines(linesToAdd);
+
+    if (!m_board.isValidPosition(m_currentPiece)) {
+        bool lifted = false;
+        for (int step = 1; step <= linesToAdd; ++step) {
+            Tetromino candidate = m_currentPiece;
+            candidate.move(0, -step);
+            if (m_board.isValidPosition(candidate)) {
+                m_currentPiece = candidate;
+                lifted = true;
+                break;
+            }
+        }
+        if (!lifted) {
+            finish(false);
+            return;
+        }
+    }
+
+    if (pushedOutTop || m_board.isTopOut()) {
         finish(false);
     }
 }
@@ -238,9 +269,34 @@ void GameSession::useNextItem() {
     }
 
     if (effect.clearSelfBottomLines > 0) {
-        m_board.clearBottomLines(effect.clearSelfBottomLines);
+        const int clearedRows = std::min(effect.clearSelfBottomLines, TOTAL_HEIGHT);
+        m_board.clearBottomLines(clearedRows);
+
         if (!m_board.isValidPosition(m_currentPiece)) {
-            finish(false);
+            bool resolved = false;
+            for (int dy = 1; dy <= clearedRows; ++dy) {
+                Tetromino candidate = m_currentPiece;
+                candidate.move(0, dy);
+                if (m_board.isValidPosition(candidate)) {
+                    m_currentPiece = candidate;
+                    resolved = true;
+                    break;
+                }
+            }
+            if (!resolved) {
+                for (int dy = 1; dy < TOTAL_HEIGHT; ++dy) {
+                    Tetromino candidate = m_currentPiece;
+                    candidate.move(0, -dy);
+                    if (m_board.isValidPosition(candidate)) {
+                        m_currentPiece = candidate;
+                        resolved = true;
+                        break;
+                    }
+                }
+            }
+            if (!resolved) {
+                finish(false);
+            }
         }
     }
 }
@@ -262,13 +318,13 @@ void GameSession::lockAndSpawn() {
     }
 
     m_fallTimer = 0.0f;
-    if (m_board.isTopOut()) {
-        finish(false);
+    if (m_mode->isVictory(m_stats)) {
+        finish(true);
         return;
     }
 
-    if (m_mode->isVictory(m_stats)) {
-        finish(true);
+    if (m_board.isTopOut()) {
+        finish(false);
         return;
     }
 
@@ -310,8 +366,9 @@ TetrominoType GameSession::drawFromBag() {
 }
 
 float GameSession::getFallInterval() const {
-    return m_mode->getFallInterval(m_stats.level) *
-           m_itemManager.getGravityMultiplier();
+    const float baseInterval = m_mode->getFallInterval(m_stats.level);
+    const float gravityMultiplier = m_itemManager.getGravityMultiplier();
+    return baseInterval / (gravityMultiplier > 0.0f ? gravityMultiplier : 1.0f);
 }
 
 } // namespace Tetris
