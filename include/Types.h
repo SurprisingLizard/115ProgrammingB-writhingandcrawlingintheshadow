@@ -81,7 +81,8 @@ enum class GameModeType {
     Marathon = 0,     // 經典無盡
     Sprint = 1,       // 40 行競速
     Ultra = 2,        // 限時 2 分鐘高分
-    ItemSurvival = 3  // 單人道具生存
+    ItemSurvival = 3, // 單人道具生存
+    VersusBattle = 4  // [Phase 3 新增] 雙人 TCP 對戰
 };
 
 // [Phase 2 新增] 單局統計數據（供 GameMode 判定與 Renderer 顯示）
@@ -108,6 +109,66 @@ struct Cell {
     bool isOccupied() const {
         return type != TetrominoType::None;
     }
+};
+
+// 擴充 GameState：加入連線大廳與雙人對戰中狀態
+enum class GameState {
+    MainMenu,
+    ModeSelect,
+    Lobby,          // [Phase 3 新增] Host / Join 連線設定與等待畫面
+    Playing,        // 單人遊玩
+    VersusPlaying,  // [Phase 3 新增] 雙人對戰中（不支援暫停）
+    Paused,
+    GameOver
+};
+
+// 擴充 GameModeType：加入雙人對戰入口
+enum class GameModeType {
+    Marathon = 0,
+    Sprint = 1,
+    Ultra = 2,
+    ItemSurvival = 3,
+    VersusBattle = 4 // [Phase 3 新增] 雙人 TCP 對戰
+};
+
+// [Phase 3 新增] 網路角色與連線狀態
+enum class NetworkRole : std::uint8_t {
+    None = 0,
+    Host,
+    Client
+};
+
+enum class ConnectionState : std::uint8_t {
+    Disconnected = 0,
+    WaitingForClient, // Host 等待連線中
+    Connecting,       // Client 嘗試連線中
+    Connected,        // 已連線（大廳就緒或對戰中）
+    Failed
+};
+
+// [Phase 3 新增] TCP 封包指令型別
+enum class PacketType : std::uint8_t {
+    StartMatch = 1,   // Host 通知開局
+    BoardSnapshot,    // 同步可見棋盤 (200 bytes) + 分數 + 行數
+    GarbageAttack,    // 送出垃圾行數 (int32)
+    FogAttack,        // 送出迷霧秒數 (float)
+    GameOverNotice,   // 通知對手己方已落敗
+    RematchRequest    // 要求再戰
+};
+
+// [Phase 3 新增] 對手顯示資料（供 Renderer 繪製右側對手畫面）
+struct OpponentSnapshot {
+    std::array<std::uint8_t, BOARD_WIDTH * VISIBLE_HEIGHT> cells{};
+    int score = 0;
+    int linesCleared = 0;
+    bool connected = false;
+    bool gameOver = false;
+};
+
+// [Phase 3 新增] 對戰中產生的待發送攻擊事件（由 GameSession 產出，main.cpp 轉交 NetworkManager）
+struct BattleOutgoingEvents {
+    int garbageToSend = 0;
+    float fogSecondsToSend = 0.0f;
 };
 
 } // namespace Tetris

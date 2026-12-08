@@ -19,12 +19,13 @@ if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
     src\GameMode.cpp ^
     src\GameSession.cpp ^
     src\ItemManager.cpp ^
+    src\NetworkManager.cpp ^
     src\Renderer.cpp ^
     src\Tetromino.cpp ^
     src\main.cpp ^
     -Iinclude ^
     -o "%BUILD_DIR%\tetris.exe" ^
-    -lsfml-graphics -lsfml-window -lsfml-system
+    -lsfml-graphics -lsfml-window -lsfml-system -lsfml-network
 
 if errorlevel 1 goto failed
 

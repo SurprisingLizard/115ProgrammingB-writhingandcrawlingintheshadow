@@ -10,6 +10,8 @@ struct ItemEffectPayload {
     bool triggered = false;
     ItemType usedItem = ItemType::None;
     int clearSelfBottomLines = 0; // 消除自身底層行數
+    int sendGarbageLines = 0;     // [Phase 3 新增] 送給對手的垃圾行數
+    float sendFogSeconds = 0.0f;  // [Phase 3 新增] 遮蔽對手視野秒數
 };
 
 class ItemManager {

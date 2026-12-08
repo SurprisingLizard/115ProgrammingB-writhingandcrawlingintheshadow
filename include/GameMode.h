@@ -78,4 +78,15 @@ public:
     float getAutoGarbageInterval() const override { return 18.0f; }
 };
 
+// [Phase 3 新增] 雙人 TCP 對戰模式
+class VersusBattleMode : public GameMode {
+public:
+    GameModeType getType() const override { return GameModeType::VersusBattle; }
+    std::string getName() const override { return "Versus Battle"; }
+    float getFallInterval(int level) const override;
+    void onLinesCleared(int lines, MatchStats& stats) const override;
+    bool isItemEnabled() const override { return true; }
+    float getAutoGarbageInterval() const override { return 0.0f; }
+};
+
 } // namespace Tetris
