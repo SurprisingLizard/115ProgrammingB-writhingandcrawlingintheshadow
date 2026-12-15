@@ -68,9 +68,12 @@ enum class InputAction {
 enum class GameState {
     MainMenu,
     ModeSelect, // [Phase 2 新增] 模式選擇畫面
-    Playing,
+    Lobby,
+    Playing,        // 單人遊玩
+    VersusPlaying,  // 雙人對戰中
     Paused,
-    GameOver
+    GameOver,
+    VersusOver
 };
 
 // 擴充 InputAction：確保包含 Hold 與 UseItem（若已存在則維持原樣）
@@ -82,7 +85,7 @@ enum class GameModeType {
     Sprint = 1,       // 40 行競速
     Ultra = 2,        // 限時 2 分鐘高分
     ItemSurvival = 3, // 單人道具生存
-    VersusBattle = 4  // [Phase 3 新增] 雙人 TCP 對戰
+    VersusBattle = 4 // 雙人 TCP 對戰
 };
 
 // [Phase 2 新增] 單局統計數據（供 GameMode 判定與 Renderer 顯示）
@@ -109,26 +112,6 @@ struct Cell {
     bool isOccupied() const {
         return type != TetrominoType::None;
     }
-};
-
-// 擴充 GameState：加入連線大廳與雙人對戰中狀態
-enum class GameState {
-    MainMenu,
-    ModeSelect,
-    Lobby,          // [Phase 3 新增] Host / Join 連線設定與等待畫面
-    Playing,        // 單人遊玩
-    VersusPlaying,  // [Phase 3 新增] 雙人對戰中（不支援暫停）
-    Paused,
-    GameOver
-};
-
-// 擴充 GameModeType：加入雙人對戰入口
-enum class GameModeType {
-    Marathon = 0,
-    Sprint = 1,
-    Ultra = 2,
-    ItemSurvival = 3,
-    VersusBattle = 4 // [Phase 3 新增] 雙人 TCP 對戰
 };
 
 // [Phase 3 新增] 網路角色與連線狀態

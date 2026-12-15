@@ -12,9 +12,15 @@ add_executable(tetris
     src/NetworkManager.cpp
     src/Renderer.cpp
     src/Tetromino.cpp
+    src/VersusNetwork.cpp
     src/main.cpp
 )
 
 target_compile_features(tetris PRIVATE cxx_std_17)
 target_include_directories(tetris PRIVATE include)
-target_link_libraries(tetris PRIVATE SFML::Graphics SFML::Window SFML::System SFML::Network)
+target_link_libraries(tetris PRIVATE
+    SFML::Graphics
+    SFML::Window
+    SFML::System
+    SFML::Network
+)

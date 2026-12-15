@@ -1,12 +1,14 @@
 #include <SFML/Graphics.hpp>
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include "GameSession.h"
 #include "Renderer.h"
 #include "Types.h"
+#include "VersusNetwork.h"
 
 namespace Tetris {
 
@@ -95,6 +97,13 @@ int main() {
     Renderer renderer(resolveFontPath());
     GameState state = GameState::MainMenu;
     GameModeType selectedMode = GameModeType::Marathon;
+    LobbyRole lobbyRole = LobbyRole::Host;
+    VersusNetwork network;
+    VersusSnapshot opponent;
+    std::string clientAddress = "127.0.0.1";
+    bool hostStarted = false;
+    bool versusVictory = false;
+    bool versusDisconnected = false;
     sf::Clock clock;
     int repeatDirection = 0;
     float horizontalRepeatTimer = 0.0f;
@@ -132,26 +141,81 @@ int main() {
                     }
                 } else if (state == GameState::ModeSelect) {
                     if (code == sf::Keyboard::Key::Up || code == sf::Keyboard::Key::W) {
-                        const int count = 4;
+                        const int count = 5;
                         const int current = static_cast<int>(selectedMode);
                         selectedMode = static_cast<GameModeType>((current + count - 1) % count);
                     } else if (code == sf::Keyboard::Key::Down || code == sf::Keyboard::Key::S) {
-                        const int count = 4;
+                        const int count = 5;
                         selectedMode = static_cast<GameModeType>(
                             (static_cast<int>(selectedMode) + 1) % count);
                     } else if (code == sf::Keyboard::Key::Enter) {
-                        session.reset(selectedMode);
-                        state = GameState::Playing;
+                        if (selectedMode == GameModeType::VersusBattle) {
+                            network.reset();
+                            lobbyRole = LobbyRole::Host;
+                            clientAddress.clear();
+                            hostStarted = false;
+                            state = GameState::Lobby;
+                        } else {
+                            session.reset(selectedMode);
+                            state = GameState::Playing;
+                        }
                         resetInputRepeat();
                         clock.restart();
                         skipUpdateThisFrame = true;
                     } else if (code == sf::Keyboard::Key::Escape) {
                         state = GameState::MainMenu;
                     }
+                } else if (state == GameState::Lobby) {
+                    if (code == sf::Keyboard::Key::Escape) {
+                        network.reset();
+                        hostStarted = false;
+                        state = GameState::ModeSelect;
+                    } else if (code == sf::Keyboard::Key::Tab && !network.isConnected()) {
+                        network.reset();
+                        hostStarted = false;
+                        lobbyRole = lobbyRole == LobbyRole::Host
+                            ? LobbyRole::Client : LobbyRole::Host;
+                    } else if (code == sf::Keyboard::Key::Backspace &&
+                               lobbyRole == LobbyRole::Client &&
+                               !network.isConnected() && !clientAddress.empty()) {
+                        clientAddress.pop_back();
+                    } else if (code == sf::Keyboard::Key::Enter) {
+                        if (lobbyRole == LobbyRole::Host) {
+                            if (!hostStarted && network.startHosting()) {
+                                hostStarted = true;
+                            } else if (network.isConnected()) {
+                                network.startMatch();
+                                session.resetVersus();
+                                opponent = {};
+                                versusVictory = false;
+                                versusDisconnected = false;
+                                state = GameState::VersusPlaying;
+                                skipUpdateThisFrame = true;
+                            }
+                        } else if (!network.isConnected()) {
+                            network.connectTo(clientAddress.empty() ? "127.0.0.1" : clientAddress);
+                        }
+                    }
                 } else if (state == GameState::Playing) {
                     if (code == sf::Keyboard::Key::Escape ||
                         code == sf::Keyboard::Key::P) {
                         state = GameState::Paused;
+                        resetInputRepeat();
+                    } else if (auto action = mapKeyToAction(code)) {
+                        session.handleInput(*action);
+                        if (*action == InputAction::MoveLeft ||
+                            *action == InputAction::MoveRight) {
+                            repeatDirection = *action == InputAction::MoveLeft ? -1 : 1;
+                            horizontalRepeatTimer = 0.18f;
+                        } else if (*action == InputAction::SoftDrop) {
+                            softDropTimer = 0.0f;
+                        }
+                    }
+                } else if (state == GameState::VersusPlaying) {
+                    if (code == sf::Keyboard::Key::Escape) {
+                        network.reset();
+                        state = GameState::Lobby;
+                        hostStarted = false;
                         resetInputRepeat();
                     } else if (auto action = mapKeyToAction(code)) {
                         session.handleInput(*action);
@@ -187,11 +251,51 @@ int main() {
                         state = GameState::ModeSelect;
                         resetInputRepeat();
                     }
+                } else if (state == GameState::VersusOver) {
+                    if (code == sf::Keyboard::Key::Escape ||
+                        code == sf::Keyboard::Key::Enter) {
+                        network.reset();
+                        state = GameState::Lobby;
+                        hostStarted = false;
+                        resetInputRepeat();
+                    }
+                }
+            }
+
+            if (state == GameState::Lobby) {
+                if (const auto* textEntered = event->getIf<sf::Event::TextEntered>()) {
+                    if (lobbyRole == LobbyRole::Client && !network.isConnected() &&
+                        textEntered->unicode >= 32 && textEntered->unicode <= 126 &&
+                        clientAddress.size() < 45) {
+                        const char character = static_cast<char>(textEntered->unicode);
+                        if (std::isalnum(static_cast<unsigned char>(character)) ||
+                            character == '.' || character == '-') {
+                            clientAddress.push_back(character);
+                        }
+                    }
                 }
             }
         }
 
-        if (state == GameState::Playing && !skipUpdateThisFrame) {
+        if (state == GameState::Lobby) {
+            network.updateLobby();
+            if (network.isDisconnected()) {
+                hostStarted = false;
+            }
+            if (lobbyRole == LobbyRole::Client && network.consumeStartRequest()) {
+                session.resetVersus();
+                opponent = {};
+                versusVictory = false;
+                versusDisconnected = false;
+                state = GameState::VersusPlaying;
+                resetInputRepeat();
+                clock.restart();
+                skipUpdateThisFrame = true;
+            }
+        }
+
+        if ((state == GameState::Playing || state == GameState::VersusPlaying) &&
+            !skipUpdateThisFrame) {
             if (window.hasFocus()) {
                 const bool leftHeld =
                     sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) ||
@@ -232,15 +336,39 @@ int main() {
                 resetInputRepeat();
             }
 
-            session.update(dt);
-            if (session.isGameOver()) {
-                state = GameState::GameOver;
-                resetInputRepeat();
+            if (state == GameState::Playing) {
+                session.update(dt);
+                if (session.isGameOver()) {
+                    state = GameState::GameOver;
+                    resetInputRepeat();
+                }
+            } else {
+                if (!session.isGameOver()) {
+                    session.update(dt);
+                }
+                network.updateMatch(session, opponent, dt);
+                if (network.isDisconnected()) {
+                    versusDisconnected = true;
+                    state = GameState::VersusOver;
+                    resetInputRepeat();
+                } else if (opponent.finished) {
+                    versusVictory = !session.isGameOver() && !opponent.victory;
+                    state = GameState::VersusOver;
+                    resetInputRepeat();
+                }
             }
         }
 
         window.clear(sf::Color(20, 22, 30));
-        renderer.render(window, session, state, selectedMode);
+        const LobbyDisplayState lobby{
+            lobbyRole,
+            clientAddress,
+            network.getLocalAddress(),
+            network.getStatus(),
+            network.isConnected()
+        };
+        renderer.render(window, session, state, selectedMode, &lobby, &opponent,
+                        versusVictory, versusDisconnected);
         window.display();
     }
 

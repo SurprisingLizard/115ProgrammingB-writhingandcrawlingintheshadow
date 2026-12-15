@@ -3,6 +3,7 @@
 #include <SFML/Graphics.hpp>
 #include "Types.h"
 #include "GameSession.h"
+#include "VersusNetwork.h"
 
 namespace Tetris {
 
@@ -21,7 +22,11 @@ public:
 
     // 單人模式主繪製入口
     void render(sf::RenderWindow& window, const GameSession& session, GameState state,
-                GameModeType selectedMode = GameModeType::Marathon);
+                GameModeType selectedMode = GameModeType::Marathon,
+                const LobbyDisplayState* lobby = nullptr,
+                const VersusSnapshot* opponent = nullptr,
+                bool versusVictory = false,
+                bool versusDisconnected = false);
 
     // [Phase 3 新增] 連線大廳與雙人對戰畫面入口
     void renderLobby(sf::RenderWindow& window, const LobbyViewState& lobby);
@@ -39,8 +44,10 @@ private:
     void drawModeSelect(sf::RenderWindow& window, GameModeType selectedMode);
     void drawPauseOverlay(sf::RenderWindow& window);
     void drawGameOverOverlay(sf::RenderWindow& window, const GameSession& session);
-    void drawOpponentBoard(sf::RenderWindow& window, const OpponentSnapshot& opponent);
-    void drawFogOverlay(sf::RenderWindow& window, float remainingSeconds);
+    void renderLobby(sf::RenderWindow& window, const LobbyDisplayState& lobby);
+    void renderVersus(sf::RenderWindow& window, const GameSession& session,
+                      const VersusSnapshot& opponent, bool gameOver,
+                      bool localVictory, bool disconnected);
 
     // 繪製單一格方塊（含邊框與內縮效果）
     void drawCell(sf::RenderWindow& window, float pixelX, float pixelY, sf::Color color, bool isGhost = false);

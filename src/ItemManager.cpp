@@ -70,6 +70,12 @@ ItemEffectPayload ItemManager::useNextItem() {
         case ItemType::ScoreBoost:
             m_boostTimer = 15.0f;
             break;
+        case ItemType::GarbageAttack:
+            payload.sendGarbageLines = 2;
+            break;
+        case ItemType::FogMask:
+            payload.sendFogSeconds = 5.0f;
+            break;
         default:
             break;
     }
@@ -90,6 +96,8 @@ std::string ItemManager::getItemName(ItemType item) {
         case ItemType::ClearBottom2: return "Clear 2 Lines";
         case ItemType::SlowGravity:  return "Slow Gravity";
         case ItemType::ScoreBoost:   return "2x Score";
+        case ItemType::GarbageAttack: return "Garbage Attack";
+        case ItemType::FogMask:       return "Fog Attack";
         default:                     return "None";
     }
 }
