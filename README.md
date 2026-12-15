@@ -1,17 +1,19 @@
 # 俄羅斯方塊
 
-使用 C++17 與 SFML 3.1.0 製作的單人俄羅斯方塊，包含四種遊戲模式。
+使用 C++17 與 SFML 3.1.0 製作的俄羅斯方塊，包含四種單人模式與 TCP 雙人對戰。
 
 ## 開始遊玩
 
-在檔案總管雙擊專案根目錄的 **`play.bat`**。啟動器會使用 Visual Studio C++ Build Tools 編譯遊戲，成功後自動開啟；若編譯失敗，命令視窗會保留錯誤訊息。
+在檔案總管雙擊專案根目錄的 **`play.bat`**。啟動器會透過 CMake 編譯並自動開啟遊戲；若編譯失敗，命令視窗會保留錯誤訊息。
 
 本機建置需要：
 
-- Visual Studio 2022 Build Tools，包含「使用 C++ 的桌面開發」工作負載
-- 專案根目錄的 `SFML-3.1.0-windows-vc17-32-bit\SFML-3.1.0`
+- CMake 3.24 以上版本與 Visual Studio 2022 C++ Build Tools
+- SFML 3.1.0 的 MSVC 32-bit 套件，包含 Graphics、Window、System 與 Network 元件
 
-啟動器直接呼叫 MSVC，不需要另外安裝 CMake。已編譯的遊戲放在忽略追蹤的 `build\play\Release` 資料夾。
+預設會從專案根目錄下的 `SFML-3.1.0-windows-vc17-32-bit\SFML-3.1.0` 尋找 SFML。若安裝在其他位置，請將 `SFML_DIR` 設為 SFML 的 `lib\cmake\SFML` 資料夾。
+
+已編譯的遊戲放在忽略追蹤的 `build\play\Release` 資料夾。
 
 ## 視窗縮放與介面
 
@@ -23,8 +25,11 @@
 - **Sprint**：先消除 40 行獲勝。
 - **Ultra**：在 120 秒內盡量取得高分。
 - **Item Survival**：每 18 秒升起一行垃圾，消行可取得道具。
+- **Versus Battle (TCP)**：在同一個區域網路中與另一位玩家連線對戰。
 
-主選單按 Enter 後，以方向鍵選擇模式，再按 Enter 開始。
+主選單按 Enter 後，以方向鍵選擇模式，再按 Enter 開始。對戰模式進入大廳後，Host 按 Enter 開房並將顯示的本機 IP 與 TCP 連接埠 `51777` 提供給同網路的 Client；Client 按 Tab 選擇身分、輸入 Host IP 並按 Enter 連線。Host 在 Client 連線後再按 Enter 開局。Windows 防火牆可能需要允許遊戲的 TCP 連線。
+
+對戰消行可取得垃圾攻擊或迷霧道具，按 E 使用。迷霧會遮住棋盤 5 秒；垃圾行會送至對手棋盤。對手溢出時獲勝，自己溢出時落敗，斷線會顯示提示。
 
 ## 操作方式
 
@@ -36,7 +41,7 @@
 | 順時針旋轉 | ↑ 或 X |
 | 逆時針旋轉 | Z |
 | 暫存方塊 | C（每顆方塊一次） |
-| 使用道具 | E（Item Survival） |
+| 使用道具 | E（Item Survival / Versus） |
 | 暫停／繼續 | P 或 Esc |
 | 重新開始 | 結算畫面按 R 或 Enter |
 

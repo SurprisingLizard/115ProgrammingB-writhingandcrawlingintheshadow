@@ -17,6 +17,7 @@ public:
     // 重置一局新遊戲（清空棋盤、分數歸零、抽出第一個與下一個方塊）
     void reset();
     void reset(GameModeType mode);
+    void resetVersus();
 
     // 處理玩家操作指令（左右移、旋轉、緩降、硬降）
     void handleInput(InputAction action);
@@ -42,6 +43,15 @@ public:
     const ItemManager& getItemManager() const { return m_itemManager; }
     bool isVictory() const { return m_victory; }
     bool isItemEnabled() const;
+    float getFogRemaining() const { return m_fogTimer; }
+    void receiveFog(float seconds);
+    int takePendingGarbageAttack();
+    bool takePendingFogAttack();
+
+    // [Phase 3 新增] 雙人對戰迷霧、攻擊事件取出與對手畫面快照匯出
+    void applyFog(float durationSeconds);
+    BattleOutgoingEvents consumeOutgoingEvents();
+    OpponentSnapshot exportSnapshot() const;
 
     // 計算目前方塊若立刻硬降會停在哪裡（供 Renderer 畫半透明落地陰影）
     Tetromino getGhostPiece() const;
@@ -75,8 +85,11 @@ private:
     MatchStats m_stats;
     std::unique_ptr<GameMode> m_mode;
     ItemManager m_itemManager;
+    float m_fogTimer = 0.0f;
+    BattleOutgoingEvents m_outgoingEvents{};
     bool m_finished = false;
     bool m_victory = false;
+    bool m_versusMode = false;
 };
 
 } // namespace Tetris

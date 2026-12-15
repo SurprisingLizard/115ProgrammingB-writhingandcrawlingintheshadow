@@ -8,15 +8,25 @@
 namespace Tetris {
 namespace {
 
-ItemType randomSurvivalItem() {
+ItemType randomSurvivalItem(bool versusMode) {
     static std::mt19937 rng(std::random_device{}());
-    static constexpr ItemType items[] = {
+    static constexpr ItemType survivalItems[] = {
         ItemType::ClearBottom2,
         ItemType::SlowGravity,
         ItemType::ScoreBoost
     };
-    std::uniform_int_distribution<std::size_t> distribution(0, std::size(items) - 1);
-    return items[distribution(rng)];
+    static constexpr ItemType versusItems[] = {
+        ItemType::ClearBottom2,
+        ItemType::SlowGravity,
+        ItemType::ScoreBoost,
+        ItemType::GarbageAttack,
+        ItemType::FogMask
+    };
+    const std::size_t itemCount = versusMode
+        ? std::size(versusItems)
+        : std::size(survivalItems);
+    std::uniform_int_distribution<std::size_t> distribution(0, itemCount - 1);
+    return versusMode ? versusItems[distribution(rng)] : survivalItems[distribution(rng)];
 }
 
 bool hasOccupiedInTopRows(const Board& board, int rowCount) {
@@ -52,10 +62,17 @@ void GameSession::reset(GameModeType mode) {
     m_holdUsedThisTurn = false;
     m_finished = false;
     m_victory = false;
+    m_versusMode = mode == GameModeType::VersusBattle;
+    m_fogTimer = 0.0f;
+    m_outgoingEvents = {};
     m_itemManager.reset();
 
     m_nextType = drawFromBag();
     spawnNextPiece();
+}
+
+void GameSession::resetVersus() {
+    reset(GameModeType::VersusBattle);
 }
 
 void GameSession::handleInput(InputAction action) {
@@ -107,6 +124,7 @@ void GameSession::update(float deltaTime) {
     const float dt = std::min(deltaTime, 0.25f);
     m_stats.elapsedTime += dt;
     m_itemManager.update(dt);
+    m_fogTimer = std::max(0.0f, m_fogTimer - dt);
 
     if (m_mode->isTimeUp(m_stats)) {
         finish(true);
@@ -206,6 +224,60 @@ bool GameSession::isItemEnabled() const {
     return m_mode && m_mode->isItemEnabled();
 }
 
+void GameSession::receiveFog(float seconds) {
+    applyFog(seconds);
+}
+
+void GameSession::applyFog(float seconds) {
+    if (std::isfinite(seconds) && seconds > 0.0f) {
+        m_fogTimer = std::max(m_fogTimer, seconds);
+    }
+}
+
+int GameSession::takePendingGarbageAttack() {
+    const int lines = m_outgoingEvents.garbageToSend;
+    m_outgoingEvents.garbageToSend = 0;
+    return lines;
+}
+
+bool GameSession::takePendingFogAttack() {
+    const bool pending = m_outgoingEvents.fogSecondsToSend > 0.0f;
+    m_outgoingEvents.fogSecondsToSend = 0.0f;
+    return pending;
+}
+
+BattleOutgoingEvents GameSession::consumeOutgoingEvents() {
+    const BattleOutgoingEvents events = m_outgoingEvents;
+    m_outgoingEvents = {};
+    return events;
+}
+
+OpponentSnapshot GameSession::exportSnapshot() const {
+    OpponentSnapshot snapshot;
+    snapshot.score = m_stats.score;
+    snapshot.linesCleared = m_stats.linesCleared;
+    snapshot.gameOver = m_finished;
+    snapshot.connected = true;
+
+    for (int y = 0; y < VISIBLE_HEIGHT; ++y) {
+        for (int x = 0; x < BOARD_WIDTH; ++x) {
+            snapshot.cells[static_cast<std::size_t>(y * BOARD_WIDTH + x)] =
+                static_cast<std::uint8_t>(m_board.getCell(x, y + BUFFER_HEIGHT).type);
+        }
+    }
+    if (!m_finished) {
+        for (const Point& block : m_currentPiece.getWorldBlocks()) {
+            if (block.x >= 0 && block.x < BOARD_WIDTH &&
+                block.y >= BUFFER_HEIGHT && block.y < TOTAL_HEIGHT) {
+                snapshot.cells[static_cast<std::size_t>(
+                    (block.y - BUFFER_HEIGHT) * BOARD_WIDTH + block.x)] =
+                    static_cast<std::uint8_t>(m_currentPiece.getType());
+            }
+        }
+    }
+    return snapshot;
+}
+
 bool GameSession::tryMove(int dx, int dy) {
     Tetromino candidate = m_currentPiece;
     candidate.move(dx, dy);
@@ -299,6 +371,9 @@ void GameSession::useNextItem() {
             }
         }
     }
+    m_outgoingEvents.garbageToSend += effect.sendGarbageLines;
+    m_outgoingEvents.fogSecondsToSend =
+        std::max(m_outgoingEvents.fogSecondsToSend, effect.sendFogSeconds);
 }
 
 void GameSession::lockAndSpawn() {
@@ -313,7 +388,7 @@ void GameSession::lockAndSpawn() {
             scoreEarned * m_itemManager.getScoreMultiplier();
 
         if (isItemEnabled()) {
-            m_itemManager.addItem(randomSurvivalItem());
+            m_itemManager.addItem(randomSurvivalItem(m_versusMode));
         }
     }
 
