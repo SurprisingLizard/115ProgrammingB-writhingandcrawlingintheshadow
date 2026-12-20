@@ -18,6 +18,8 @@ std::unique_ptr<GameMode> GameMode::create(GameModeType type) {
             return std::make_unique<UltraMode>();
         case GameModeType::ItemSurvival:
             return std::make_unique<ItemSurvivalMode>();
+        case GameModeType::VersusBattle:
+            return std::make_unique<VersusBattleMode>();
     }
 
     return std::make_unique<MarathonMode>();
@@ -111,6 +113,22 @@ float ItemSurvivalMode::getFallInterval(int level) const {
 }
 
 void ItemSurvivalMode::onLinesCleared(int lines, MatchStats& stats) const {
+    if (lines <= 0) {
+        return;
+    }
+
+    static constexpr int lineScores[] = {0, 100, 300, 500, 800};
+    const int scoreLines = std::min(lines, 4);
+    stats.score += lineScores[scoreLines] * std::max(1, stats.level);
+    stats.linesCleared += lines;
+    stats.level = 1 + stats.linesCleared / 10;
+}
+
+float VersusBattleMode::getFallInterval(int level) const {
+    return std::max(0.12f, 0.75f - static_cast<float>(std::max(1, level) - 1) * 0.04f);
+}
+
+void VersusBattleMode::onLinesCleared(int lines, MatchStats& stats) const {
     if (lines <= 0) {
         return;
     }
