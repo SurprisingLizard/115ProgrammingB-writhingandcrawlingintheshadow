@@ -39,9 +39,20 @@ void mat_elem_mul(const double A[SIZE][SIZE], const double B[SIZE][SIZE], double
  * 提示: 建議先寫入暫存陣列再複製到 out，避免 A 與 out 指向同一陣列時覆寫資料
  * ========================================== */
 void mat_transpose(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 實作 3x3 矩陣轉置 */
-    mat_zero(out);
+    int i, j;
+    double temp[SIZE][SIZE];
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            temp[i][j] = A[j][i];
+        }
+    }
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = temp[i][j];
+        }
+    }
 }
 
 /* ==========================================
