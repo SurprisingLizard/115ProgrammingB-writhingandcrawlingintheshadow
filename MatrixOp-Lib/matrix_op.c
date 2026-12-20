@@ -98,9 +98,48 @@ double mat_det3x3(const double A[SIZE][SIZE]) {
  * 注意: 餘因子矩陣 C[i][j] = (-1)^(i+j) * M_ij，最後務必轉置 (out[j][i] = C[i][j])
  * ========================================== */
 void mat_adj(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 實作 3x3 伴隨矩陣 */
-    mat_zero(out);
+    int i, j, r, c;
+    int x, y;
+    double M[2][2];
+    double temp[SIZE][SIZE];
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+
+            x = 0;
+
+            for (r = 0; r < SIZE; ++r) {
+                if (r == i) {
+                    continue;
+                }
+
+                y = 0;
+
+                for (c = 0; c < SIZE; ++c) {
+                    if (c == j) {
+                        continue;
+                    }
+
+                    M[x][y] = A[r][c];
+                    ++y;
+                }
+
+                ++x;
+            }
+
+            if ((i + j) % 2 == 0) {
+                temp[j][i] = mat_det2x2(M);
+            } else {
+                temp[j][i] = -mat_det2x2(M);
+            }
+        }
+    }
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = temp[i][j];
+        }
+    }
 }
 
 /* ==========================================
