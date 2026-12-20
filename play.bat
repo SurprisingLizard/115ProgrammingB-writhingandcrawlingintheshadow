@@ -2,31 +2,49 @@
 setlocal
 cd /d "%~dp0"
 
-set "SFML_ROOT=%~dp0SFML-3.1.0-windows-vc17-32-bit\SFML-3.1.0"
-if defined SFML_DIR for %%I in ("%SFML_DIR%\..\..\..") do set "SFML_ROOT=%%~fI"
+set "PORTABLE_EXE=%~dp0dist\tetris.exe"
+if /I not "%~1"=="--rebuild" (
+    if exist "%PORTABLE_EXE%" (
+        start "" /D "%~dp0dist" "%PORTABLE_EXE%"
+        exit /b 0
+    )
+)
+
+set "GCC="
+if exist "%LOCALAPPDATA%\C++\ucrt64\bin\g++.exe" set "GCC=%LOCALAPPDATA%\C++\ucrt64\bin\g++.exe"
+if not defined GCC if exist "C:\msys64\ucrt64\bin\g++.exe" set "GCC=C:\msys64\ucrt64\bin\g++.exe"
+if not defined GCC (
+    for /f "delims=" %%I in ('where g++.exe 2^>nul') do (
+        if not defined GCC set "GCC=%%I"
+    )
+)
+
+if not defined GCC (
+    echo g++.exe was not found in %%LOCALAPPDATA%%\C++\ucrt64\bin, C:\msys64\ucrt64\bin, or PATH.
+    echo Please install MSYS2 UCRT64 with SFML 3, or download the prebuilt package from GitHub Releases.
+    goto failed
+)
+
+for %%I in ("%GCC%") do set "MINGW_BIN=%%~dpI"
 set "BUILD_DIR=%~dp0build\play\Release"
+if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
 
-where cmake >nul 2>nul
-if errorlevel 1 (
-    echo CMake was not found. Install CMake or add it to PATH.
-    goto failed
-)
+"%GCC%" -std=c++17 -O2 ^
+    src\Board.cpp ^
+    src\GameMode.cpp ^
+    src\GameSession.cpp ^
+    src\ItemManager.cpp ^
+    src\VersusNetwork.cpp ^
+    src\Renderer.cpp ^
+    src\Tetromino.cpp ^
+    src\main.cpp ^
+    -Iinclude ^
+    -o "%BUILD_DIR%\tetris.exe" ^
+    -lsfml-graphics -lsfml-window -lsfml-system -lsfml-network
 
-if not exist "%SFML_ROOT%\lib\cmake\SFML\SFMLConfig.cmake" (
-    echo SFML 3 was not found at:
-    echo %SFML_ROOT%
-    echo Set SFML_DIR to the SFML 3 CMake package directory, or install it
-    echo under the project's SFML-3.1.0-windows-vc17-32-bit folder.
-    goto failed
-)
-
-cmake -S "%~dp0" -B "%~dp0build\play" -G "Visual Studio 17 2022" -A Win32 -DSFML_DIR="%SFML_ROOT%\lib\cmake\SFML"
 if errorlevel 1 goto failed
 
-cmake --build "%~dp0build\play" --config Release
-if errorlevel 1 goto failed
-
-if exist "%SFML_ROOT%\bin\*.dll" copy /Y "%SFML_ROOT%\bin\*.dll" "%BUILD_DIR%\" >nul
+set "PATH=%MINGW_BIN%;%PATH%"
 start "" /D "%~dp0" "%BUILD_DIR%\tetris.exe"
 exit /b 0
 

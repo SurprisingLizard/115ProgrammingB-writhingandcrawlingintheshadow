@@ -9,7 +9,6 @@ add_executable(tetris
     src/GameMode.cpp
     src/GameSession.cpp
     src/ItemManager.cpp
-    src/NetworkManager.cpp
     src/Renderer.cpp
     src/Tetromino.cpp
     src/VersusNetwork.cpp

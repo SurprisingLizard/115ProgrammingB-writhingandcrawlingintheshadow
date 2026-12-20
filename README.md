@@ -1,35 +1,39 @@
-# 俄羅斯方塊
+# 俄羅斯方塊（雙人對戰版／feature 分支）
 
-使用 C++17 與 SFML 3.1.0 製作的俄羅斯方塊，包含四種單人模式與 TCP 雙人對戰。
+使用 C++17 與 SFML 3.1.0 製作的俄羅斯方塊，包含四種單人模式與區網 TCP 雙人對戰模式。
 
 ## 開始遊玩
 
-在檔案總管雙擊專案根目錄的 **`play.bat`**。啟動器會透過 CMake 編譯並自動開啟遊戲；若編譯失敗，命令視窗會保留錯誤訊息。
+### 方式一：下載免編譯可攜式版本（建議）
+前往本儲存庫的 **GitHub Releases** 下載最新 Windows 可攜式壓縮檔，解壓縮後直接雙擊 	etris.exe 即可遊玩，不需額外安裝編譯器或 SFML。
+
+### 方式二：從原始碼建置（play.bat）
+在檔案總管雙擊專案根目錄的 **play.bat**（若想強制重新編譯可執行 play.bat --rebuild）。啟動器會自動偵測本機 UCRT64 g++（依序檢查 %LOCALAPPDATA%\C++\ucrt64\bin、C:\msys64\ucrt64\bin 與系統 PATH）編譯並啟動遊戲。
 
 本機建置需要：
+- MSYS2 / UCRT64 g++（支援 C++17）
+- SFML 3（含 Graphics、Window、System、Network 元件）
 
-- CMake 3.24 以上版本與 Visual Studio 2022 C++ Build Tools
-- SFML 3.1.0 的 MSVC 32-bit 套件，包含 Graphics、Window、System 與 Network 元件
-
-預設會從專案根目錄下的 `SFML-3.1.0-windows-vc17-32-bit\SFML-3.1.0` 尋找 SFML。若安裝在其他位置，請將 `SFML_DIR` 設為 SFML 的 `lib\cmake\SFML` 資料夾。
-
-已編譯的遊戲放在忽略追蹤的 `build\play\Release` 資料夾。
+亦可使用 CMake（3.24 以上）搭配 CMakeLists.txt 建置。編譯產物輸出於忽略追蹤的 uild\play\Release 資料夾。
 
 ## 視窗縮放與介面
 
-視窗可自由調整大小；遊戲以 800×720 的固定座標繪製，縮放時維持原始比例，較寬或較高的空間會以黑邊補齊，不會拉伸棋盤、方塊或文字。暫停與結算遮罩依遊戲視圖範圍繪製，縮放後仍會完整覆蓋遊戲畫面。
+視窗可自由調整大小；遊戲以 800×720 的固定座標繪製，縮放時維持原始比例，多餘空間以黑邊補齊，不拉伸棋盤、方塊或文字。
 
 ## 遊戲模式
 
-- **Marathon**：無盡模式，每消除 10 行升級並加快速度。
+- **Marathon**：無盡模式，每消除 10 行升級並加快下落速度。
 - **Sprint**：先消除 40 行獲勝。
-- **Ultra**：在 120 秒內盡量取得高分。
+- **Ultra**：在 120 秒內爭取最高分。
 - **Item Survival**：每 18 秒升起一行垃圾，消行可取得道具。
-- **Versus Battle (TCP)**：在同一個區域網路中與另一位玩家連線對戰。
+- **Versus Battle (TCP)**：於區域網路或本機（127.0.0.1）與另一名玩家連線對戰，支援消行垃圾攻擊與迷霧遮罩干擾。
 
-主選單按 Enter 後，以方向鍵選擇模式，再按 Enter 開始。對戰模式進入大廳後，Host 按 Enter 開房並將顯示的本機 IP 與 TCP 連接埠 `51777` 提供給同網路的 Client；Client 按 Tab 選擇身分、輸入 Host IP 並按 Enter 連線。Host 在 Client 連線後再按 Enter 開局。Windows 防火牆可能需要允許遊戲的 TCP 連線。
+## 雙人對戰連線方式
 
-對戰消行可取得垃圾攻擊或迷霧道具，按 E 使用。迷霧會遮住棋盤 5 秒；垃圾行會送至對手棋盤。對手溢出時獲勝，自己溢出時落敗，斷線會顯示提示。
+1. 雙方進入 Versus Battle (TCP) 大廳。
+2. **Host**：按 Enter 開房，將畫面顯示的本機 IP 與預設 TCP 連接埠 **51777** 提供給對手（本機雙開測試可直接使用 127.0.0.1）。
+3. **Client**：按 Tab 切換為 Client，輸入 Host IP 後按 Enter 連線。
+4. 連線建立後，由 Host 再按 Enter 開始對戰（Windows 防火牆若跳出提示請允許存取）。
 
 ## 操作方式
 
@@ -41,8 +45,9 @@
 | 順時針旋轉 | ↑ 或 X |
 | 逆時針旋轉 | Z |
 | 暫存方塊 | C（每顆方塊一次） |
-| 使用道具 | E（Item Survival / Versus） |
-| 暫停／繼續 | P 或 Esc |
+| 使用道具 | E（Item Survival / Versus Battle） |
+| 暫停／繼續 | P 或 Esc（單人模式） |
 | 重新開始 | 結算畫面按 R 或 Enter |
+| 返回選單 | 結算畫面按 Esc |
 
-Item Survival 道具包含消除底部兩行、重力減半 10 秒，以及消行得分加倍 15 秒。結算畫面按 Esc 可返回模式選單。
+單人道具包含消除底部兩行、重力減半 10 秒與得分加倍 15 秒；雙人對戰額外提供送出垃圾行與迷霧遮罩干擾道具。
