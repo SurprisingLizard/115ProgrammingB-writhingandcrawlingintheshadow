@@ -1,17 +1,20 @@
 # 俄羅斯方塊
 
-使用 C++17 與 SFML 3.1.0 製作的單人俄羅斯方塊，包含四種遊戲模式。
+使用 C++17 與 SFML 3.1.0 製作的俄羅斯方塊。main 分支為單人四模式穩定版；含區網 TCP 雙人對戰的版本位於 eature 分支。
 
 ## 開始遊玩
 
-在檔案總管雙擊專案根目錄的 **`play.bat`**。啟動器會使用 Visual Studio C++ Build Tools 編譯遊戲，成功後自動開啟；若編譯失敗，命令視窗會保留錯誤訊息。
+### 方式一：下載免編譯可攜式版本（建議）
+前往本儲存庫的 **GitHub Releases** 下載 Windows 可攜式壓縮檔，解壓縮後直接雙擊 	etris.exe 即可遊玩，不需額外安裝編譯器或 SFML。
+
+### 方式二：從原始碼建置（play.bat）
+在檔案總管雙擊專案根目錄的 **play.bat**（強制重新編譯可執行 play.bat --rebuild）。啟動器會自動偵測本機 UCRT64 g++（依序檢查 %LOCALAPPDATA%\C++\ucrt64\bin、C:\msys64\ucrt64\bin 與系統 PATH）編譯並開啟遊戲。
 
 本機建置需要：
+- MSYS2 / UCRT64 g++（支援 C++17）
+- SFML 3（含 Graphics、Window、System 元件）
 
-- Visual Studio 2022 Build Tools，包含「使用 C++ 的桌面開發」工作負載
-- 專案根目錄的 `SFML-3.1.0-windows-vc17-32-bit\SFML-3.1.0`
-
-啟動器直接呼叫 MSVC，不需要另外安裝 CMake。已編譯的遊戲放在忽略追蹤的 `build\play\Release` 資料夾。
+亦可使用 CMake（3.24 以上）搭配 CMakeLists.txt 建置。已編譯的執行檔輸出於忽略追蹤的 uild\play\Release 資料夾。
 
 ## 視窗縮放與介面
 
@@ -23,6 +26,7 @@
 - **Sprint**：先消除 40 行獲勝。
 - **Ultra**：在 120 秒內盡量取得高分。
 - **Item Survival**：每 18 秒升起一行垃圾，消行可取得道具。
+- **Versus Battle (TCP)**：雙人區網對戰模式（位於 eature 分支，亦提供於 GitHub Releases 可攜式版本）。
 
 主選單按 Enter 後，以方向鍵選擇模式，再按 Enter 開始。
 
