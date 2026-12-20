@@ -148,10 +148,24 @@ void mat_adj(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
  * 防呆: 若 fabs(det) < 1e-9，回傳 0 並清空 out；否則計算反矩陣並回傳 1
  * ========================================== */
 int mat_inv(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 呼叫 mat_det3x3 與 mat_adj 實作 3x3 反矩陣 */
-    mat_zero(out);
-    return 0;
+    int i, j;
+    double det = mat_det3x3(A);
+    double adj[SIZE][SIZE];
+
+    if (fabs(det) < 1e-9) {
+        mat_zero(out);
+        return 0;
+    }
+
+    mat_adj(A, adj);
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = adj[i][j] / det;
+        }
+    }
+
+    return 1;
 }
 
 /* ==========================================
