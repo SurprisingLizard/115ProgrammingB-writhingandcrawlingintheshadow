@@ -1,5 +1,6 @@
 *.exe
 !dist/tetris.exe
+!tetris.exe
 *.out
 *.o
 *.obj
