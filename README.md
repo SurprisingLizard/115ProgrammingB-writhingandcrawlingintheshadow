@@ -5,7 +5,7 @@
 ## 開始遊玩
 
 ### 方式一：下載免編譯可攜式版本（建議）
-前往本儲存庫的 **GitHub Releases** 下載 Windows 可攜式壓縮檔，解壓縮後直接雙擊 	etris.exe 即可遊玩，不需額外安裝編譯器或 SFML。
+前往本儲存庫的 **GitHub Releases** 下載 Windows 可攜式壓縮檔，解壓縮後直接雙擊 	dist/tetris.exe 即可遊玩，不需額外安裝編譯器或 SFML。
 
 ### 方式二：從原始碼建置（play.bat）
 在檔案總管雙擊專案根目錄的 **play.bat**（強制重新編譯可執行 play.bat --rebuild）。啟動器會自動偵測本機 UCRT64 g++（依序檢查 %LOCALAPPDATA%\C++\ucrt64\bin、C:\msys64\ucrt64\bin 與系統 PATH）編譯並開啟遊戲。
