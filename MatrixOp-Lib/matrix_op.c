@@ -61,9 +61,8 @@ void mat_mul(const double A[SIZE][SIZE], const double B[SIZE][SIZE], double out[
  * 分支建議: feat/matrix-inverse (依序實作任務 5 -> 6 -> 7 -> 8)
  * ========================================== */
 double mat_det2x2(const double M[2][2]) {
-    (void)M;
-    /* TODO: 實作 2x2 行列式 */
-    return 0.0;
+    return M[0][0] * M[1][1]
+         - M[0][1] * M[1][0];
 }
 
 /* ==========================================
