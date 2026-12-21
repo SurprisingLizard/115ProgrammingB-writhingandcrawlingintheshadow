@@ -202,10 +202,20 @@ int mat_inv(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
  * 防呆: 若 (A^T * A) 不可逆，回傳 0 並清空 out；否則計算結果並回傳 1
  * ========================================== */
 int mat_pinv(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 依序呼叫 mat_transpose、mat_mul、mat_inv、mat_mul 實作偽反矩陣 */
-    mat_zero(out);
-    return 0;
+    double AT[SIZE][SIZE];
+    double ATA[SIZE][SIZE];
+    double ATA_inv[SIZE][SIZE];
+
+    mat_transpose(A, AT);
+    mat_mul(AT, A, ATA);
+
+    if (!mat_inv(ATA, ATA_inv)) {
+        mat_zero(out);
+        return 0;
+    }
+
+    mat_mul(ATA_inv, AT, out);
+    return 1;
 }
 
 void mat_print(const char *label, const double A[SIZE][SIZE]) {
