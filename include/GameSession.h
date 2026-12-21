@@ -43,6 +43,12 @@ public:
     bool isVictory() const { return m_victory; }
     bool isItemEnabled() const;
 
+    // [Phase 3 新增] 雙人對戰迷霧、攻擊事件取出與對手畫面快照匯出
+    void applyFog(float durationSeconds);
+    float getFogRemaining() const { return m_fogTimer; }
+    BattleOutgoingEvents consumeOutgoingEvents();
+    OpponentSnapshot exportSnapshot() const;
+
     // 計算目前方塊若立刻硬降會停在哪裡（供 Renderer 畫半透明落地陰影）
     Tetromino getGhostPiece() const;
 
@@ -75,6 +81,8 @@ private:
     MatchStats m_stats;
     std::unique_ptr<GameMode> m_mode;
     ItemManager m_itemManager;
+    float m_fogTimer = 0.0f;
+    BattleOutgoingEvents m_outgoingEvents{};
     bool m_finished = false;
     bool m_victory = false;
 };
