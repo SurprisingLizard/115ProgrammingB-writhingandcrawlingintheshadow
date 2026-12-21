@@ -65,10 +65,22 @@ void mat_transpose(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
  * 提示: 建議先寫入暫存陣列再複製到 out
  * ========================================== */
 void mat_mul(const double A[SIZE][SIZE], const double B[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    (void)B;
-    /* TODO: 實作 3x3 矩陣乘法 */
-    mat_zero(out);
+    int i, j, k;
+    double temp[SIZE][SIZE] = {0};
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            for (k = 0; k < SIZE; ++k) {
+                temp[i][j] += A[i][k] * B[k][j];
+            }
+        }
+    }
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = temp[i][j];
+        }
+    }
 }
 
 /* ==========================================
