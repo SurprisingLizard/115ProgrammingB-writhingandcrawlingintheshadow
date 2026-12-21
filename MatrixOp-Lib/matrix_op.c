@@ -29,10 +29,12 @@ void mat_add(const double A[SIZE][SIZE], const double B[SIZE][SIZE], double out[
  * 分支建議: feat/matrix-elem-mul
  * ========================================== */
 void mat_elem_mul(const double A[SIZE][SIZE], const double B[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    (void)B;
-    /* TODO: 實作 3x3 逐元素乘法 */
-    mat_zero(out);
+    int i, j;
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = A[i][j] * B[i][j];
+        }
+    }
 }
 
 /* ==========================================
