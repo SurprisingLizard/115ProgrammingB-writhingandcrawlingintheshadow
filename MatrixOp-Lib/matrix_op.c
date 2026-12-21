@@ -88,9 +88,8 @@ void mat_mul(const double A[SIZE][SIZE], const double B[SIZE][SIZE], double out[
  * 分支建議: feat/matrix-inverse (依序實作任務 5 -> 6 -> 7 -> 8)
  * ========================================== */
 double mat_det2x2(const double M[2][2]) {
-    (void)M;
-    /* TODO: 實作 2x2 行列式 */
-    return 0.0;
+    return M[0][0] * M[1][1]
+         - M[0][1] * M[1][0];
 }
 
 /* ==========================================
@@ -100,9 +99,24 @@ double mat_det2x2(const double M[2][2]) {
  *     - a13*a22*a31 - a11*a23*a32 - a12*a21*a33
  * ========================================== */
 double mat_det3x3(const double A[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 實作 3x3 行列式 (可直接套用公式或呼叫 mat_det2x2) */
-    return 0.0;
+    double M1[2][2] = {
+        {A[1][1], A[1][2]},
+        {A[2][1], A[2][2]}
+    };
+
+    double M2[2][2] = {
+        {A[1][0], A[1][2]},
+        {A[2][0], A[2][2]}
+    };
+
+    double M3[2][2] = {
+        {A[1][0], A[1][1]},
+        {A[2][0], A[2][1]}
+    };
+
+    return A[0][0] * mat_det2x2(M1)
+         - A[0][1] * mat_det2x2(M2)
+         + A[0][2] * mat_det2x2(M3);
 }
 
 /* ==========================================
@@ -111,9 +125,48 @@ double mat_det3x3(const double A[SIZE][SIZE]) {
  * 注意: 餘因子矩陣 C[i][j] = (-1)^(i+j) * M_ij，最後務必轉置 (out[j][i] = C[i][j])
  * ========================================== */
 void mat_adj(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 實作 3x3 伴隨矩陣 */
-    mat_zero(out);
+    int i, j, r, c;
+    int x, y;
+    double M[2][2];
+    double temp[SIZE][SIZE];
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+
+            x = 0;
+
+            for (r = 0; r < SIZE; ++r) {
+                if (r == i) {
+                    continue;
+                }
+
+                y = 0;
+
+                for (c = 0; c < SIZE; ++c) {
+                    if (c == j) {
+                        continue;
+                    }
+
+                    M[x][y] = A[r][c];
+                    ++y;
+                }
+
+                ++x;
+            }
+
+            if ((i + j) % 2 == 0) {
+                temp[j][i] = mat_det2x2(M);
+            } else {
+                temp[j][i] = -mat_det2x2(M);
+            }
+        }
+    }
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = temp[i][j];
+        }
+    }
 }
 
 /* ==========================================
@@ -122,10 +175,24 @@ void mat_adj(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
  * 防呆: 若 fabs(det) < 1e-9，回傳 0 並清空 out；否則計算反矩陣並回傳 1
  * ========================================== */
 int mat_inv(const double A[SIZE][SIZE], double out[SIZE][SIZE]) {
-    (void)A;
-    /* TODO: 呼叫 mat_det3x3 與 mat_adj 實作 3x3 反矩陣 */
-    mat_zero(out);
-    return 0;
+    int i, j;
+    double det = mat_det3x3(A);
+    double adj[SIZE][SIZE];
+
+    if (fabs(det) < 1e-9) {
+        mat_zero(out);
+        return 0;
+    }
+
+    mat_adj(A, adj);
+
+    for (i = 0; i < SIZE; ++i) {
+        for (j = 0; j < SIZE; ++j) {
+            out[i][j] = adj[i][j] / det;
+        }
+    }
+
+    return 1;
 }
 
 /* ==========================================
